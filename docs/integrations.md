@@ -86,10 +86,11 @@ Writes one picture to standard output. It reads no usage and touches no files.
 | `--seconds` | For `gif`: how long the animation runs before it repeats, over 0 and up to 60, default 6. It starts at `--at`. |
 
 `ansi` is lines of half-block characters, two pixels to a cell, the upper pixel as the character's color and the lower
-as its background. `png` is the frame, and `gif` ten frames a second in up to 255 colors. `json` is one object:
+as its background. `png` is the frame, and `gif` ten frames a second in up to 255 colors. `json` is one object,
+shortened here:
 
 ```json
-{"width":48,"height":30,"variety":"maple","stage":"mature","pixels":[[23,0,"fddfe9"],[24,0,"ffffff"]]}
+{"width":48,"height":30,"variety":"maple","stage":"mature","pixels":[[20,2,"ffcb52"],[23,2,"ffcb52"]]}
 ```
 
 `pixels` lists every painted pixel as `[x, y, "rrggbb"]`, in rows from the top left; a pixel it leaves out is
