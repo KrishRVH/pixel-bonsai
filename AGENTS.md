@@ -13,7 +13,10 @@ environment, and prerequisites. Run `mise tasks` and read the definitions of the
 - `mise install` installs the pinned tools. When an install needs network, run it and report that.
 - `mise run standards` applies the available autofixes.
 - `mise run standards:check` is the gate; run it before handoff. The project has no CI: the gate runs locally.
-- `mise run release vX.Y.Z` publishes a release from `main`. Run it only when the owner asks.
+- `mise run release vX.Y.Z NOTES.md` publishes a release from `main`: it runs the gate, then pushes `main` and the
+  tag. Run it only when the owner asks. Write the notes in `.scratch/` for people who use the bonsai: one plain line
+  for each change they would notice, under `## Breaking`, `## New`, and `## Fixed`, and no empty headings. GitHub
+  adds the link to the full changelog.
 
 Choose each command by what it does:
 
