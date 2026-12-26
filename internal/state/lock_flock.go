@@ -11,7 +11,7 @@ import (
 
 func lock(f *os.File) error {
 	for {
-		err := unix.Flock(int(f.Fd()), unix.LOCK_EX) // #nosec G115 -- File descriptors fit in an int.
+		err := unix.Flock(int(f.Fd()), unix.LOCK_EX)
 		if !errors.Is(err, unix.EINTR) {
 			return err
 		}
@@ -19,5 +19,5 @@ func lock(f *os.File) error {
 }
 
 func unlock(f *os.File) error {
-	return unix.Flock(int(f.Fd()), unix.LOCK_UN) // #nosec G115 -- File descriptors fit in an int.
+	return unix.Flock(int(f.Fd()), unix.LOCK_UN)
 }

@@ -163,7 +163,6 @@ xcuserdata/
 *.tsbuildinfo
 .eslintcache
 **/.stryker-tmp/
-**/reports/.stryker-mutation.lock/
 **/reports/mutation/
 **/reports/stryker-incremental.json
 /.angular/
@@ -202,7 +201,7 @@ luac.out
 .coverage
 .coverage.*
 .hypothesis/
-/.mutmut-run.lock/
+/.mutmut-run.lock
 .mutmut-cache
 .mypy_cache/
 .pytest_cache/

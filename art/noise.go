@@ -5,7 +5,7 @@ import "math"
 // Noise returns a fixed pseudo-random value in [0, 1) for a pixel or a position and a salt, so texture and blossoms
 // stay put as a tree grows. It is a 32-bit integer hash and gives the same value on every platform.
 func Noise(x, y, salt int) float64 {
-	h := uint32(int64(x)*374761393 + int64(y)*668265263 + int64(salt)*2246822519) // #nosec G115 -- The hash wraps on purpose.
+	h := uint32(int64(x)*374761393 + int64(y)*668265263 + int64(salt)*2246822519) //nolint:gosec // The hash wraps on purpose.
 	h = (h ^ h>>13) * 1274126177
 	return float64((h^h>>16)&0xffff) / 65536
 }

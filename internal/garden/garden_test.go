@@ -245,7 +245,7 @@ func TestADamagedGardenIsSetAsideAndAnUnwritableOneKeepsGoing(t *testing.T) {
 	if err != nil || g.Variety != maple {
 		t.Fatalf("update of a damaged garden = %+v, %v", g, err)
 	}
-	if data, _ := os.ReadFile(path + ".damaged"); string(data) != "{not json" { // #nosec G304 -- A test's own temporary file.
+	if data, _ := os.ReadFile(path + ".damaged"); string(data) != "{not json" { //nolint:gosec // A test's own temporary file.
 		t.Error("the damaged file was not set aside")
 	}
 
@@ -317,7 +317,7 @@ func TestAGardenFromANewerBuildIsLeftAlone(t *testing.T) {
 		if _, err := store.Update(func(g *garden.Garden) bool { return g.Choose(maple) }); !errors.Is(err, garden.ErrNewer) {
 			t.Errorf("%s: update error = %v, want ErrNewer", newer, err)
 		}
-		if data, _ := os.ReadFile(path); !bytes.Equal(data, []byte(newer)) { // #nosec G304 -- A test's own temporary file.
+		if data, _ := os.ReadFile(path); !bytes.Equal(data, []byte(newer)) { //nolint:gosec // A test's own temporary file.
 			t.Errorf("%s: the newer garden was overwritten", newer)
 		}
 	}

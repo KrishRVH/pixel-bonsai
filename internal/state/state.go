@@ -49,7 +49,7 @@ func Locked(path string, fn func() error) (err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
 	}
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600) // #nosec G304 -- The path names a lock in the state folder.
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600) //nolint:gosec // The path names a lock in the state folder.
 	if err != nil {
 		return fmt.Errorf("open lock %s: %w", path, err)
 	}

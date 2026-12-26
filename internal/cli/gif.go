@@ -74,7 +74,7 @@ func newPalette(frames []*art.Frame) palette {
 	}
 	solid := pal.colors[1:]
 	for _, c := range all {
-		pal.index[c] = uint8(1 + solid.Index(opaque(c))) // #nosec G115 -- A palette has at most 256 colors.
+		pal.index[c] = uint8(1 + solid.Index(opaque(c))) //nolint:gosec // A palette has at most 256 colors.
 	}
 	return pal
 }

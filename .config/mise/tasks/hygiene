@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # MISE description="Print the tree's size and fail on repository hygiene violations"
-# MISE tools={python="3.15.1"}
+# MISE tools={python="3.15.3"}
 """Check the tree as it would be committed: tracked and new, non-ignored files.
 
 The repository holds current contracts; git holds history. Paths are relative to
@@ -52,7 +52,7 @@ DATED_NAME = re.compile(r"(19|20)\d\d-\d\d-\d\d")
 # an expansion such as `build-"${TARGET}"`, and lines that change directory (`mise -C`,
 # `mise --cd`, a `cd` or `pushd` command) are skipped.
 MISE_RUN = re.compile(
-    r"(?:^|[;&|(`\"'=:])\s*mise run ((?://[\w./-]*)?:?[A-Za-z0-9][\w:.*-]*)(\.\.\.)?(?=$|[\s;&|)]|[`\"'](?:$|[\s,.;:)\]}]))"
+    r"(?:^|[;&|(`\"'=:])\s*mise run ((?://[\w./-]*)?:?[A-Za-z0-9][\w:.*-]*)(?=$|[\s;&|)]|[`\"'](?:$|[\s,.;:)\]}]))"
 )
 EXPLICIT_DIRECTORY = re.compile(r"\bmise (-C|--cd)\b|(?:^|[;&|(`\"']\s*|\s)(cd|pushd)\s")
 DISCOVERY_FAILURE = re.compile(r"not a git repository \(or any")
@@ -136,11 +136,11 @@ def committed_entries() -> dict[str, bool]:
             entries[path] = False
         elif os.path.lexists(path) and not through_symlink(path):
             # With core.symlinks=false, git writes a symlink as a plain file.
-            entries[path] = mode != b"120000" and regular_file(path)
+            entries[path] = mode != b"120000" and Path(path).is_file(follow_symlinks=False)
     for raw_path in run("git", "ls-files", "-z", "--others", "--exclude-standard").split(b"\0"):
         path = os.fsdecode(raw_path)
         if path and not through_symlink(path):
-            entries[path] = regular_file(path)
+            entries[path] = Path(path).is_file(follow_symlinks=False)
     return {path: regular for path, regular in sorted(entries.items()) if not path.startswith(ALLOWED_PATHS)}
 
 
@@ -148,10 +148,6 @@ def through_symlink(path: str) -> bool:
     """Whether reaching `path` passes through a symlinked directory."""
     parts = PurePosixPath(path).parts[:-1]
     return any(os.path.islink(os.path.join(*parts[: index + 1])) for index in range(len(parts)))
-
-
-def regular_file(path: str) -> bool:
-    return os.path.isfile(path) and not os.path.islink(path)
 
 
 def known_tasks() -> tuple[set[str], set[str]]:
@@ -274,7 +270,7 @@ def task_reference_findings(path: str, known: tuple[set[str], set[str]]) -> list
             continue
         for match in MISE_RUN.finditer(line):
             name = match.group(1).removeprefix(":").rstrip(".")
-            if match.group(2) or name.endswith(":") or "*" in name or "..." in name:
+            if name.endswith(":") or "*" in name or "..." in name:
                 continue
             # Outside a monorepo, mise lists no qualified names; `//:task` is the root task.
             if name.startswith("//") and qualified:

@@ -171,7 +171,8 @@ no shims, aliases, deprecations, dual code paths, format migrations, or version-
   gate do not already enforce.
 - A meaningful assertion fails for a concrete production defect and stays valid through behavior-preserving
   refactors. For a bug, reproduce it with a failing test before the fix when practical.
-- Test counts and coverage percentages are not goals.
+- Test counts and coverage percentages are not goals. They measure the code that exists and cannot see a distinction
+  the code never draws. For each fact an outcome depends on, test two cases that differ only in that fact.
 
 ## Git
 

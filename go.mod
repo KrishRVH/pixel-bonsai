@@ -2,12 +2,12 @@ module github.com/KrishRVH/pixel-bonsai
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
-	golang.org/x/sys v0.50.0
-	golang.org/x/term v0.48.0
-	modernc.org/sqlite v1.62.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (

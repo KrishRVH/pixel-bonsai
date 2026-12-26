@@ -66,7 +66,7 @@ func (f *fixture) write(rel, text string) string {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		f.t.Fatal(err)
 	}
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) // #nosec G304 -- A test's own temporary file.
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // A test's own temporary file.
 	if err != nil {
 		f.t.Fatal(err)
 	}

@@ -99,7 +99,7 @@ func (n *nearest) offer(pixel int, cell StrokeCell, d float64) {
 	at := &n.index[pixel]
 	if *at == 0 {
 		n.cells, n.dist = append(n.cells, cell), append(n.dist, d)
-		*at = int32(len(n.cells)) // #nosec G115 -- A canvas has far fewer pixels than an int32 counts.
+		*at = int32(len(n.cells)) //nolint:gosec // A canvas has far fewer pixels than an int32 counts.
 	} else if d < n.dist[*at-1] {
 		n.cells[*at-1], n.dist[*at-1] = cell, d
 	}

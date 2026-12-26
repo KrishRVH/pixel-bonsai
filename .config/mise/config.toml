@@ -1,11 +1,12 @@
-min_version = "2026.9.16"
+# The first mise release that reads lockfile format 5.
+min_version = "2026.11.15"
 
 [settings]
 lockfile = true
 
 [tools]
 gitleaks = "8.30.1"
-syft = "1.55.0"
+syft = "1.58.0"
 
 [tasks.secrets]
 description = "Scan the working tree for secrets"

@@ -16,7 +16,7 @@ import (
 
 func decode(t *testing.T, path string) image.Image {
 	t.Helper()
-	f, err := os.Open(path) // #nosec G304 -- A test's own temporary file.
+	f, err := os.Open(path) //nolint:gosec // A test's own temporary file.
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestItWritesLabeledPNGsAndANSIFramesForAVariety(t *testing.T) {
 // checkFrames checks that frames.txt holds every stage of the black pine and the view and scale frames, in color.
 func checkFrames(t *testing.T, path string) {
 	t.Helper()
-	data, err := os.ReadFile(path) // #nosec G304 -- A test's own temporary file.
+	data, err := os.ReadFile(path) //nolint:gosec // A test's own temporary file.
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,7 +58,7 @@ func TestWriteAtomicReplacesAWholeFile(t *testing.T) {
 		if err := state.WriteAtomic(path, []byte(data)); err != nil {
 			t.Fatal(err)
 		}
-		if got, _ := os.ReadFile(path); string(got) != data { // #nosec G304 -- A test's own temporary file.
+		if got, _ := os.ReadFile(path); string(got) != data { //nolint:gosec // A test's own temporary file.
 			t.Errorf("read %q, want %q", got, data)
 		}
 	}
@@ -79,7 +79,7 @@ func TestLockedSerializesItsHolders(t *testing.T) {
 	for range holders {
 		wg.Go(func() {
 			err := state.Locked(lock, func() error {
-				data, _ := os.ReadFile(counter) // #nosec G304 -- A test's own temporary file.
+				data, _ := os.ReadFile(counter) //nolint:gosec // A test's own temporary file.
 				n, _ := strconv.Atoi(string(data))
 				time.Sleep(5 * time.Millisecond) // a holder that interleaved would lose a count here
 				return os.WriteFile(counter, []byte(strconv.Itoa(n+1)), 0o600)
@@ -90,7 +90,7 @@ func TestLockedSerializesItsHolders(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if data, _ := os.ReadFile(counter); string(data) != strconv.Itoa(holders) { // #nosec G304 -- A test's own temporary file.
+	if data, _ := os.ReadFile(counter); string(data) != strconv.Itoa(holders) { //nolint:gosec // A test's own temporary file.
 		t.Errorf("count = %s, want %d", data, holders)
 	}
 	blocker := filepath.Join(dir, "file")

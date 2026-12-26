@@ -115,7 +115,7 @@ func (r rind) flay(c *art.Canvas, path art.Path, width func(f float64) float64) 
 	wide := max(r.plate, 3.2/c.Scale())
 	gap := min(0.2, 0.55/(wide*c.Scale()))
 	for k, q := range h.cells {
-		h.at[(q.J-h.j0)*h.w+q.I-h.i0] = int32(k + 1) // #nosec G115 -- A canvas has far fewer pixels than an int32 counts.
+		h.at[(q.J-h.j0)*h.w+q.I-h.i0] = int32(k + 1)
 		round := (math.Asin(max(-1, min(1, q.Across)))*q.Half + 0.35*wide*art.Wobble(q.U/wide*0.7, r.salt)) / wide
 		along := q.U / (wide * 2.3)
 		id, inside := art.Plate(round, along, r.salt)

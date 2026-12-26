@@ -90,7 +90,7 @@ type fileRead struct {
 // readFile reads a file's new whole lines from where prev, its state after the last read, left off. It returns prev
 // when the file cannot be opened, and the state as far as it read when a read fails midway.
 func (t *tailer) readFile(ctx context.Context, path string, prev *tailFile) fileRead {
-	f, err := os.Open(path) // #nosec G304 -- Paths come from the source's own discovery.
+	f, err := os.Open(path) //nolint:gosec // Paths come from the source's own discovery.
 	if err != nil {
 		return fileRead{state: prev}
 	}

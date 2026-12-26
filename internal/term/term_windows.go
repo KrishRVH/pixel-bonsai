@@ -58,7 +58,7 @@ const keyEvent = 0x0001
 // records, such as focus and resize events, are consumed and dropped, so they never block a read.
 func readInput(in *os.File, buf []byte, timeout time.Duration) (int, error) {
 	h := windows.Handle(in.Fd())
-	event, err := windows.WaitForSingleObject(h, uint32(timeout.Milliseconds())) // #nosec G115 -- Timeouts are short.
+	event, err := windows.WaitForSingleObject(h, uint32(timeout.Milliseconds())) //nolint:gosec // Timeouts are short.
 	if err != nil {
 		return 0, err
 	}
@@ -67,7 +67,7 @@ func readInput(in *os.File, buf []byte, timeout time.Duration) (int, error) {
 	}
 	var records [64]inputRecord
 	var n uint32
-	ok, _, err := readConsoleInput.Call(uintptr(h), uintptr(unsafe.Pointer(&records[0])), uintptr(len(records)), uintptr(unsafe.Pointer(&n))) // #nosec G103 -- A documented Win32 call with buffers it fills.
+	ok, _, err := readConsoleInput.Call(uintptr(h), uintptr(unsafe.Pointer(&records[0])), uintptr(len(records)), uintptr(unsafe.Pointer(&n))) //nolint:gosec // A documented Win32 call with buffers it fills.
 	if ok == 0 {
 		return 0, err
 	}

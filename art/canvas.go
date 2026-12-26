@@ -78,11 +78,11 @@ func (c *Canvas) at(i, j int) int {
 func (c *Canvas) register(t Tones) uint16 {
 	for k := len(c.tones) - 1; k >= 0; k-- {
 		if &c.tones[k][0] == &t[0] && len(c.tones[k]) == len(t) {
-			return uint16(k + 1) // #nosec G115 -- A drawing uses some dozens of tones.
+			return uint16(k + 1) //nolint:gosec // A drawing uses some dozens of tones.
 		}
 	}
 	c.tones = append(c.tones, t)
-	return uint16(len(c.tones)) // #nosec G115 -- A drawing uses some dozens of tones.
+	return uint16(len(c.tones)) //nolint:gosec // A drawing uses some dozens of tones.
 }
 
 // Put sets pixel (i, j) to a level of tones, 0 for the darkest and len(tones)-1 for the lightest. A level between two

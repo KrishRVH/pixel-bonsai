@@ -22,7 +22,7 @@ func allowMouse(*os.File) error {
 
 // readInput waits for input with select, which works on terminals on every Unix, then reads what arrived.
 func readInput(in *os.File, buf []byte, timeout time.Duration) (int, error) {
-	fd := int(in.Fd()) // #nosec G115 -- File descriptors fit in an int.
+	fd := int(in.Fd())
 	var ready unix.FdSet
 	ready.Zero()
 	ready.Set(fd)

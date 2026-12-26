@@ -105,7 +105,7 @@ func Record(stateDir string, e FeedEvent, now time.Time) error {
 	dir := feedDir(stateDir)
 	path := filepath.Join(dir, now.UTC().Format("2006-01")+".jsonl")
 	return state.Locked(filepath.Join(dir, ".lock"), func() (err error) {
-		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) // #nosec G304 -- The path is in the state folder.
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // The path is in the state folder.
 		if err != nil {
 			return fmt.Errorf("record: %w", err)
 		}

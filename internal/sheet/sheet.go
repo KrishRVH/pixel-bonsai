@@ -164,7 +164,7 @@ func label(img *image.NRGBA, x, y int, text string) {
 }
 
 func writePNG(path string, img image.Image) (err error) {
-	f, err := os.Create(path) // #nosec G304 -- The caller chose the output folder.
+	f, err := os.Create(path) //nolint:gosec // The caller chose the output folder.
 	if err != nil {
 		return fmt.Errorf("create %s: %w", path, err)
 	}

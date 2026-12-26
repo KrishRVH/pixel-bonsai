@@ -23,7 +23,7 @@ var ErrNoTerminal = errors.New("the live bonsai needs a terminal: use render for
 
 // isTerminal reports whether f is a terminal.
 func isTerminal(f *os.File) bool {
-	return term.IsTerminal(int(f.Fd())) // #nosec G115 -- File descriptors fit in an int.
+	return term.IsTerminal(int(f.Fd()))
 }
 
 // Open puts the terminal in the modes the pane needs: raw input when in is a terminal, so keys and clicks arrive at
@@ -38,7 +38,7 @@ func Open(in, out *os.File) (*Term, error) {
 	}
 	t := &Term{in: in, out: out, restoreOut: restoreOut}
 	if isTerminal(in) {
-		t.saved, err = term.MakeRaw(int(in.Fd())) // #nosec G115 -- File descriptors fit in an int.
+		t.saved, err = term.MakeRaw(int(in.Fd()))
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("raw input: %w", err), restoreOut())
 		}
@@ -59,7 +59,7 @@ func (t *Term) Write(p []byte) (int, error) {
 
 // Size returns the terminal's width and height in cells.
 func (t *Term) Size() (width, height int, err error) {
-	return term.GetSize(int(t.out.Fd())) // #nosec G115 -- File descriptors fit in an int.
+	return term.GetSize(int(t.out.Fd()))
 }
 
 // Read reads input, waiting at most timeout for it to arrive. It returns 0 bytes and no error when none did.
@@ -75,7 +75,7 @@ func (t *Term) Read(buf []byte, timeout time.Duration) (int, error) {
 func (t *Term) Close() error {
 	var err error
 	if t.saved != nil {
-		err = term.Restore(int(t.in.Fd()), t.saved) // #nosec G115 -- File descriptors fit in an int.
+		err = term.Restore(int(t.in.Fd()), t.saved)
 	}
 	return errors.Join(err, t.restoreOut())
 }
