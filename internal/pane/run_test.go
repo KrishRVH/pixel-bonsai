@@ -165,3 +165,110 @@ func TestACountGoesToTheDayItMeasured(t *testing.T) {
 	cancel()
 	finish(t, done)
 }
+
+func TestSAndMDressThePaneAndTheGardenKeepsThem(t *testing.T) {
+	t.Parallel()
+	term := newFakeTerm()
+	store := garden.Open(t.TempDir())
+	done := make(chan error, 1)
+	go func() {
+		done <- Run(t.Context(), term, store, counted, Options{Mode: ansi.TrueColor, Every: time.Hour, Now: time.Now})
+	}()
+	term.waitFor(t, "tokens · today")
+	term.keys <- []byte("m")
+	settled := func() bool { // a still pane writes nothing
+		before := len(term.output())
+		time.Sleep(6 * frameTime)
+		return len(term.output()) == before
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for !settled() {
+		if time.Now().After(deadline) {
+			t.Fatal("a still pane goes on drawing")
+		}
+	}
+	whole := len(term.output())
+	term.keys <- []byte("s")
+	for len(term.output()) == whole {
+		if time.Now().After(deadline) {
+			t.Fatal("s draws nothing")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	term.keys <- []byte("q")
+	finish(t, done)
+	g, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !g.Bare || !g.Still || g.View != "today" {
+		t.Errorf("saved garden = %+v, want it bare and still, in the day's view", g)
+	}
+}
+
+// still returns a pane on a store whose tree holds still, and its terminal.
+func still(t *testing.T, store *garden.Store) (*pane, *fakeTerm) {
+	t.Helper()
+	g, err := store.Update(func(g *garden.Garden) bool { return g.Dress(false, true) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	term := newFakeTerm()
+	opts := Options{Mode: ansi.TrueColor, Now: func() time.Time { return noon }}
+	return &pane{t: term, store: store, opts: opts, garden: g, screen: ansi.NewScreen(opts.Mode)}, term
+}
+
+// written returns what the pane writes when it draws.
+func written(t *testing.T, p *pane, term *fakeTerm) string {
+	t.Helper()
+	before := len(term.output())
+	if err := p.draw(); err != nil {
+		t.Fatal(err)
+	}
+	return term.output()[before:]
+}
+
+func TestAPaneDrawsItselfWholeWhenItsTerminalMayHaveLostSome(t *testing.T) {
+	t.Parallel()
+	p, term := still(t, garden.Open(t.TempDir()))
+	whole := written(t, p, term)
+	if len(whole) < 60*23 {
+		t.Fatalf("the first picture is %d bytes", len(whole))
+	}
+	if again := written(t, p, term); again != "" {
+		t.Fatalf("a still pane writes %q", again)
+	}
+	term.width = 1 // too narrow to draw in
+	if narrow := written(t, p, term); narrow != "" {
+		t.Errorf("a pane one column wide writes %q", narrow)
+	}
+	term.width = 60
+	if written(t, p, term) != whole {
+		t.Error("back from one column, the pane leaves some of itself out")
+	}
+	// The terminal can shrink and grow back between two pictures, so each count draws the pane whole as well.
+	if err := p.counted(Count{Date: countDate}); err != nil {
+		t.Fatal(err)
+	}
+	if written(t, p, term) != whole {
+		t.Error("after a count, the pane leaves some of itself out")
+	}
+}
+
+func TestSAndMLeaveWhatAnotherPaneSet(t *testing.T) {
+	t.Parallel()
+	store := garden.Open(t.TempDir())
+	a, _ := still(t, store)
+	b, _ := still(t, store)
+	for _, press := range []struct {
+		p   *pane
+		key byte
+	}{{b, 'm'}, {a, 's'}} {
+		if _, err := press.p.handle([]input{{Kind: keyChar, Char: press.key}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if g, err := store.Load(); err != nil || !g.Bare || g.Still {
+		t.Errorf("saved garden = %+v, %v: want it bare and moving", g, err)
+	}
+}

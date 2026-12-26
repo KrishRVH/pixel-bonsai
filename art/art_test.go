@@ -86,12 +86,15 @@ func TestColorsBlendAndTonesRunShadowToLit(t *testing.T) {
 	if art.Mix(0x102030, 0x405060, 0) != 0x102030 || art.Mix(0x102030, 0x405060, 1) != 0x405060 {
 		t.Error("Mix does not hold its ends")
 	}
-	tones := art.Tones{1, 2, 3, 4}
-	if tones.Shade(0, 0, 0.5) != 1 || tones.Shade(1, 0, 0.5) != 4 || tones.Shade(0.6, 0, 0.5) != 3 {
-		t.Error("Shade does not run from the first tone in shadow to the last lit")
+	c, tones := art.NewCanvas(1), art.Tones{1, 2, 3, 4}
+	for shade, want := range map[float64]art.Color{0: 1, 1: 4, 0.6: 3, -5: 1, 5: 4} {
+		c.Put(0, 0, tones, tones.Level(shade))
+		if got, _ := c.Get(0, 0); got != want {
+			t.Errorf("shade %v draws tone %v, want %v", shade, got, want)
+		}
 	}
-	if tones.Shade(-5, 1, 0) != 1 || tones.Shade(5, 1, 0.99) != 4 {
-		t.Error("Shade leaves the tones")
+	if art.Color(0x8040c0).Under(0xffffff) != 0x8040c0 || art.Color(0x8040c0).Under(0x000080) != 0x000060 {
+		t.Error("white light changes a color, or blue light does not take its red and green")
 	}
 	if art.Color(0x0a0b0c).Hex() != "0a0b0c" {
 		t.Error("Hex is not six lowercase digits")
@@ -109,37 +112,36 @@ func TestTheSizeOfACanvas(t *testing.T) {
 	if w, h := art.Size(0.58); w != 28 || h != 18 {
 		t.Errorf("Size(0.58) = %d×%d, want 28×18: the height rounds up to even", w, h)
 	}
-	for _, s := range []float64{0.5, 0.6, 0.75, 1.3, 2, 2.75, 3} {
+	for _, s := range []float64{0.5, 0.6, 0.75, 1.3, 2, 2.75, 3, 4.875, 5} {
 		if _, h := art.Size(s); h%2 != 0 {
 			t.Errorf("Size(%v) height %d is odd: half blocks need pairs of rows", s, h)
 		}
 	}
 }
 
-func TestAPaneFitsTheLargestScaleInEighths(t *testing.T) {
+func TestATreeFitsAtTheLargestScaleInEighths(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		width, rows int
-		want        float64
+		w, h  int
+		spare float64
+		want  float64
 	}{
-		{48, 16, 1},     // exactly the base canvas over a caption
-		{100, 16, 1},    // limited by height
-		{60, 100, 1.25}, // limited by width, floored to an eighth
-		{500, 500, 3},   // capped
-		{20, 16, 0},     // too small: the caption shows alone
-		{54, 20, 1.125}, // a narrow side column
-		{100, 50, 2},
-		{20, 40, 0}, // too narrow
-		{54, 8, 0},  // too short
-		{54, 9, 0.5},
+		{48, 30, 0, 1},     // exactly the base canvas
+		{100, 30, 0, 1},    // limited by height
+		{60, 198, 0, 1.25}, // limited by width, floored to an eighth
+		{998, 998, 0, art.MaxScale},
+		{54, 38, 0, 1.125},
+		{100, 66, 3, 2}, // room for a scene around it
+		{20, 78, 0, 0},  // too narrow
+		{54, 14, 0, 0},  // too short
+		{54, 16, 0, 0.5},
 	} {
-		if got := art.Fit(c.width, c.rows); got != c.want {
-			t.Errorf("Fit(%d, %d) = %v, want %v", c.width, c.rows, got, c.want)
+		got := art.Fit(c.w, c.h, c.spare)
+		if got != c.want {
+			t.Errorf("Fit(%d, %d, %v) = %v, want %v", c.w, c.h, c.spare, got, c.want)
 		}
-		if s := art.Fit(c.width, c.rows); s > 0 {
-			if w, h := art.Size(s); w > c.width || h/2 > c.rows-1 {
-				t.Errorf("Fit(%d, %d) = %v does not fit: %d×%d", c.width, c.rows, s, w, h)
-			}
+		if w, h := art.Size(got); got > 0 && (w > c.w || h > c.h) {
+			t.Errorf("Fit(%d, %d, %v) = %v does not fit: %d×%d", c.w, c.h, c.spare, got, w, h)
 		}
 	}
 }

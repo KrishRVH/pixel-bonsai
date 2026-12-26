@@ -25,6 +25,8 @@ type Garden struct {
 	Grown   map[string]int64 `json:"grown"`   // lifetime tokens by variety id, keeping ids this build does not know
 	Counted int64            `json:"counted"` // lifetime tokens already handed out
 	Day     Day              `json:"day"`
+	Bare    bool             `json:"bare,omitempty"`  // show the tree alone, without its scenery
+	Still   bool             `json:"still,omitempty"` // show a still picture
 
 	// History is each source's highest token count seen for each UTC date, "2006-01-02".
 	History map[string]map[string]int64 `json:"history"`
@@ -148,6 +150,15 @@ func (g *Garden) SetView(v bonsai.View) bool {
 		return false
 	}
 	g.View = v
+	return true
+}
+
+// Dress sets whether the tree shows without its scenery and whether it holds still, and reports whether either changed.
+func (g *Garden) Dress(bare, still bool) bool {
+	if g.Bare == bare && g.Still == still {
+		return false
+	}
+	g.Bare, g.Still = bare, still
 	return true
 }
 

@@ -174,6 +174,27 @@ func TestTheGardenSurvivesARestartAndKeepsUnknownVarieties(t *testing.T) {
 	}
 }
 
+func TestTheGardenKeepsHowItIsDressed(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if _, err := garden.Open(dir).Update(func(g *garden.Garden) bool { return g.Dress(false, true) }); err != nil {
+		t.Fatal(err)
+	}
+	g, err := garden.Open(dir).Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Bare || !g.Still {
+		t.Errorf("reloaded bare %v and still %v, want still alone", g.Bare, g.Still)
+	}
+	if g.Dress(false, true) || !g.Dress(true, true) {
+		t.Error("the same dress is a change, or another is none")
+	}
+	if g = garden.New(); g.Bare || g.Still {
+		t.Error("a new garden has no scenery or does not move")
+	}
+}
+
 func TestAnUpdateWaitsForTheGardenLock(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

@@ -191,14 +191,16 @@ func mouse(button, x, y int, press bool) (input, bool) {
 
 // An action is what the inputs ask of the pane.
 type action struct {
-	Quit bool
-	Step int  // varieties to step through: +1 next, -1 previous
-	Flip bool // switch between today and lifetime
+	Quit    bool
+	Step    int  // varieties to step through: +1 next, -1 previous
+	Flip    bool // switch between today and lifetime
+	Scenery bool // show the scenery, or hide it
+	Motion  bool // hold the picture still, or let it move
 }
 
 // act returns what a run of inputs asks for. q, Ctrl+C, and Ctrl+D quit. A click on the caption's variety, v, Tab, or
-// the right arrow steps to the next variety, and the left arrow to the previous. The wheel does nothing. Any other
-// key or click switches between today and lifetime.
+// the right arrow steps to the next variety, and the left arrow to the previous. s switches the scenery and m the
+// motion. The wheel does nothing. Any other key or click switches between today and lifetime.
 func act(inputs []input, target clickTarget) action {
 	var a action
 	for _, in := range inputs {
@@ -206,6 +208,10 @@ func act(inputs []input, target clickTarget) action {
 		case in.Kind == keyChar && (in.Char == 'q' || in.Char == 'Q' || in.Char == 0x03 || in.Char == 0x04):
 			a.Quit = true
 		case in.Kind == mouseWheel:
+		case in.Kind == keyChar && (in.Char == 's' || in.Char == 'S'):
+			a.Scenery = !a.Scenery
+		case in.Kind == keyChar && (in.Char == 'm' || in.Char == 'M'):
+			a.Motion = !a.Motion
 		case in.Kind == keyRight || in.Kind == keyChar && (in.Char == 'v' || in.Char == 'V' || in.Char == '\t'):
 			a.Step++
 		case in.Kind == keyLeft:

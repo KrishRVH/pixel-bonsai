@@ -46,11 +46,12 @@ pixel-bonsai [--color MODE]
 
 Runs the live pane, whose keys the [README](../README.md#grow-a-tree) lists. The pane needs a terminal that
 understands escape codes: Windows Terminal, the Windows 10 or later console, and every current macOS and Linux terminal
-do. It counts usage when it starts and every minute after.
+do. It counts usage when it starts and every minute after, and draws ten pictures a second while the tree moves, writing
+only the cells that change. The system's local time lights the scenery.
 
 `--color` takes `truecolor`, `256`, or `none`. Without it, the environment decides, in this order: `NO_COLOR` or
-`TERM=dumb` draws a plain silhouette, `COLORTERM=truecolor` or `COLORTERM=24bit` gets 24-bit color, Apple's Terminal
-gets 256 colors, and every other terminal gets 24-bit color.
+`TERM=dumb` draws a plain silhouette without scenery, `COLORTERM=truecolor` or `COLORTERM=24bit` gets 24-bit color,
+Apple's Terminal gets 256 colors, and every other terminal gets 24-bit color.
 
 ### `pixel-bonsai record`
 
@@ -65,22 +66,27 @@ nothing.
 ### `pixel-bonsai render`
 
 ```sh
-pixel-bonsai render --growth G [--variety ID] [--scale S] [--format ansi|json|png] [--color MODE] [--zoom N]
+pixel-bonsai render --growth G [--variety ID] [--scale S] [--scenery] [--hour H] [--at T]
+                    [--format ansi|json|png|gif] [--color MODE] [--zoom N] [--seconds N]
 ```
 
-Writes one frame to standard output. It reads no usage and touches no files.
+Writes one picture to standard output. It reads no usage and touches no files.
 
 | Flag | Meaning |
 | --- | --- |
 | `--growth` | Required. The tree's age, from 0 (seed) to 1 (venerable). |
 | `--variety` | `sakura` (the default), `maple`, or `black-pine`. |
-| `--scale` | Canvas scale, from 0.5 to 3, default 1. The canvas is 48 by 30 pixels at scale 1, and a larger scale draws more detail, not bigger pixels. |
-| `--format` | `ansi` (the default), `json`, or `png`. |
+| `--scale` | Canvas scale, from 0.5 to 5, default 1. The canvas is 48 by 30 pixels at scale 1, and a larger scale draws more detail, not bigger pixels. |
+| `--scenery` | Draw the place the tree stands in, as a 16:9 picture. Without it, the tree stands alone on a transparent background. |
+| `--hour` | The time of day that lights the scenery, from 0 to 24, default 12. |
+| `--at` | Seconds since the wind began to blow, from 0 to 1000000, default 0, a still picture. The same time draws the same picture. |
+| `--format` | `ansi` (the default), `json`, `png`, or `gif`. |
 | `--color` | For `ansi`: `truecolor` (the default), `256`, or `none`. |
-| `--zoom` | For `png`: image pixels per tree pixel, from 1 to 64, default 1. |
+| `--zoom` | For `png` and `gif`: image pixels per tree pixel, from 1 to 64, default 1. |
+| `--seconds` | For `gif`: how long the animation runs before it repeats, over 0 and up to 60, default 6. It starts at `--at`. |
 
 `ansi` is lines of half-block characters, two pixels to a cell, the upper pixel as the character's color and the lower
-as its background. `png` is the frame with a transparent background. `json` is one object:
+as its background. `png` is the frame, and `gif` ten frames a second in up to 255 colors. `json` is one object:
 
 ```json
 {"width":48,"height":30,"variety":"maple","stage":"mature","pixels":[[23,0,"fddfe9"],[24,0,"ffffff"]]}
@@ -95,8 +101,8 @@ transparent. `stage` is the stage's name, such as `seed`, `young tree`, or `vene
 pixel-bonsai sheet DIR [VARIETY ...] [--scale S] [--zoom N]
 ```
 
-Writes a folder per variety into `DIR`: `stages.png`, `day-100M.png`, `life-13B.png`, `scales.png`, and
-`frames.txt`, and prints each file's path. These are for reviewing art; their layout may change.
+Writes a folder per variety into `DIR`: `stages.png`, `day-100M.png`, `life-13B.png`, `scales.png`,
+`hours.png`, and `frames.txt`, and prints each file's path. These are for reviewing art; their layout may change.
 
 ### `pixel-bonsai doctor`
 
@@ -141,7 +147,7 @@ report is for people; its fields may change.
 
 | File | Contents |
 | --- | --- |
-| `garden.json` | The selected variety and view, each variety's lifetime and day growth, and each source's highest token count for each UTC day. The daily highs keep the lifetime total from shrinking when a harness prunes old logs. |
+| `garden.json` | The selected variety and view, whether the scenery is hidden and the picture still, each variety's lifetime and day growth, and each source's highest token count for each UTC day. The daily highs keep the lifetime total from shrinking when a harness prunes old logs. |
 | `garden.json.lock` | The lock every pane takes to update the garden. |
 | `garden.json.damaged` | A garden that failed to decode, set aside when a new one started. |
 | `events/` | The monthly feed files and their lock. |

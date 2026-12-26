@@ -72,7 +72,7 @@ func TestTheRegistryListsTheVarietiesInSwitchOrder(t *testing.T) {
 	}
 	for _, v := range bonsai.Varieties() {
 		got, ok := bonsai.Lookup(v.ID)
-		if !ok || got.ID != v.ID || v.Name == "" || v.Icon == "" || len(v.Signature) == 0 || v.Draw == nil {
+		if !ok || got.ID != v.ID || v.Name == "" || v.Icon == "" || len(v.Signature) == 0 || v.Draw == nil || v.Air == nil || v.Backdrop == nil {
 			t.Errorf("%q is incomplete or cannot be looked up", v.ID)
 		}
 	}
@@ -126,6 +126,59 @@ func checkFrame(t *testing.T, v art.Variety, g, scale float64) {
 	v.Render(g/2, scale) // another tree in between leaves no trace
 	if !slices.Equal(px, v.Render(g, scale).Pixels()) {
 		t.Errorf("%s at age %v, scale %v: a second render differs", v.ID, g, scale)
+	}
+}
+
+// inWind returns a variety's tree, without the air around it, at a moment.
+func inWind(v art.Variety, g float64, m art.Moment) *art.Frame {
+	c := art.NewCanvas(2).At(m)
+	v.Draw(c, g)
+	return c.Frame()
+}
+
+func TestATreeMovesInTheWindAndStandsStillInCalmAir(t *testing.T) {
+	t.Parallel()
+	for _, v := range bonsai.Varieties() {
+		for _, g := range []float64{0.45, 1} {
+			if moved := movedPictures(t, v, g); moved < 5 {
+				t.Errorf("%s at age %v moved in %d of 57 pictures", v.ID, g, moved)
+			}
+		}
+	}
+}
+
+// movedPictures returns how many of 57 pictures in 40 seconds show a variety's tree moved by the wind, and checks that
+// none in calm air do.
+func movedPictures(t *testing.T, v art.Variety, g float64) int {
+	t.Helper()
+	still, moved := inWind(v, g, art.Moment{}).Pixels(), 0
+	for at := 0.5; at < 40; at += 0.7 {
+		m := art.Moment{T: at}
+		if slices.Equal(inWind(v, g, m).Pixels(), still) {
+			continue
+		}
+		if m.Calm() {
+			t.Fatalf("%s at age %v moves at %.1f s in calm air", v.ID, g, at)
+		}
+		moved++
+	}
+	return moved
+}
+
+func TestAPictureInTheWindIsTheSameEveryTime(t *testing.T) {
+	t.Parallel()
+	for _, v := range bonsai.Varieties() {
+		draw := func(at, hour float64) []art.Pixel {
+			c := art.NewCanvas(2).At(art.Moment{T: at, Gust: 0.5})
+			v.Draw(c, 0.95)
+			v.Air(c, 0.95, art.SkyAt(hour))
+			return c.Frame().Pixels()
+		}
+		want := draw(7.3, 21)
+		draw(9, 12)
+		if !slices.Equal(draw(7.3, 21), want) {
+			t.Errorf("%s: the same moment draws two pictures", v.ID)
+		}
 	}
 }
 

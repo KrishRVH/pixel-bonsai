@@ -1,9 +1,10 @@
 <h1 align="center">Pixel Bonsai</h1>
 
 <p align="center">
-  <img src="docs/images/sakura.png" width="240" height="152" alt="A sakura in full bloom">
-  <img src="docs/images/maple.png" width="240" height="152" alt="A Japanese maple in red and gold, its trunk hollowed">
-  <img src="docs/images/black-pine.png" width="240" height="152" alt="A Japanese black pine with layered pads">
+  <img src="docs/images/sakura.gif" width="712" height="400" alt="An old sakura in full bloom sheds petals over a river valley with a castle, while a small green bird looks around">
+  <br>
+  <img src="docs/images/maple.gif" width="356" height="200" alt="A red and gold Japanese maple at sunset, with paper lanterns behind it and a calico cat asleep beside it">
+  <img src="docs/images/black-pine.gif" width="356" height="200" alt="A Japanese black pine beside the sea at night, lit by the moon and a lantern">
 </p>
 
 <p align="center"><b>A tiny tree for your terminal that grows on the tokens your coding agents spend.</b></p>
@@ -11,12 +12,16 @@
 Every model call your agents make feeds the tree. Pick a sakura, a Japanese maple, or a Japanese black pine and watch
 it climb twenty stages, from a seed in a bare pot to a venerable old tree on its display stand.
 
+The sakura looks out over a river valley, the maple over an autumn festival, and the pine over the sea. Your clock
+sets the light, so the sky turns at sunset and the lantern comes on after dark. Gusts roll through the leaves, and new
+tokens climb the trunk as sparks. Grow a tree far enough and it gets a visitor.
+
 <p align="center">
-  <img src="docs/images/seedling.png" width="144" height="92" alt="Seedling">
-  <img src="docs/images/first-branches.png" width="144" height="92" alt="First branches">
-  <img src="docs/images/shaped.png" width="144" height="92" alt="Shaped">
-  <img src="docs/images/established.png" width="144" height="92" alt="Established">
-  <img src="docs/images/venerable.png" width="144" height="92" alt="Venerable">
+  <img src="docs/images/seedling.png" width="148" height="84" alt="A sakura seedling at dawn">
+  <img src="docs/images/first-branches.png" width="148" height="84" alt="First branches in the morning">
+  <img src="docs/images/shaped.png" width="148" height="84" alt="A shaped tree at noon">
+  <img src="docs/images/established.png" width="148" height="84" alt="An established tree at sunset">
+  <img src="docs/images/venerable.png" width="148" height="84" alt="A venerable tree at night">
   <br>
   <sub>seedling → first branches → shaped → established → venerable</sub>
 </p>
@@ -41,13 +46,15 @@ go install github.com/KrishRVH/pixel-bonsai@latest
 pixel-bonsai
 ```
 
-The tree fills the terminal, as big as fits, above a caption with its name, stage, and tokens. Windows Terminal and any
-modern macOS or Linux terminal will show it.
+The scene fills the terminal, with the tree as big as fits, above a caption with its name, stage, and tokens. Windows
+Terminal and any modern macOS or Linux terminal will show it.
 
 | Press or click | To |
 | --- | --- |
 | **V**, **Tab**, **→**, or the tree's name | Switch to the next tree |
 | **←** | Switch back |
+| **S** | Hide the scenery, or bring it back |
+| **M** | Hold everything still, or let it move |
 | **Space**, any other key, or anywhere else | Flip between today and lifetime |
 | **Q**, **Ctrl+C**, or **Ctrl+D** | Leave it to grow |
 
@@ -80,8 +87,9 @@ Want a tree in your status bar, a dashboard, or a game? Ask for one frame at any
 pixel-bonsai render --variety maple --growth 0.7 --format png --zoom 8 > maple.png
 ```
 
-It also draws in terminal colors or as JSON pixels, and Go programs can import the drawing kit, `art`, and the trees,
-`bonsai`, directly. The [integration contracts](docs/integrations.md) have the details.
+Add `--scenery` for the place it stands in, or `--format gif` to see it move in the wind. It also draws in terminal
+colors or as JSON pixels, and Go programs can import the drawing kit, `art`, and the trees, `bonsai`, directly. The
+[integration contracts](docs/integrations.md) have the details.
 
 ## Make it your own
 

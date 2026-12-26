@@ -3,13 +3,18 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"image"
+	"image/gif"
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/KrishRVH/pixel-bonsai/bonsai"
 	"github.com/KrishRVH/pixel-bonsai/internal/cli"
 	"github.com/KrishRVH/pixel-bonsai/internal/usage"
 )
@@ -79,6 +84,61 @@ func TestRenderRunsInsideAnyHostWithoutATerminalOrGarden(t *testing.T) {
 	}
 }
 
+func TestRenderDrawsAtAnyScale(t *testing.T) {
+	t.Parallel()
+	for _, scale := range []float64{0.6, 1.3} {
+		_, out, _ := run(t, folders(t), fmt.Sprintf("render --growth 0.7 --format json --scale %v", scale))
+		var got struct{ Pixels []any }
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatal(err)
+		}
+		if want := bonsai.Default().Render(0.7, scale).Len(); len(got.Pixels) != want {
+			t.Errorf("at scale %v it has %d pixels, want %d", scale, len(got.Pixels), want)
+		}
+	}
+}
+
+func TestRenderDrawsTheSceneryAtItsHour(t *testing.T) {
+	t.Parallel()
+	pictures := map[string]bool{}
+	for _, hour := range []string{"12", "22"} {
+		_, out, _ := run(t, folders(t), "render --growth 0.7 --scenery --format png --hour "+hour)
+		img, err := png.Decode(strings.NewReader(out))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := img.Bounds()
+		if b.Dx()*9/16 != b.Dy() && b.Dx()*9/16 != b.Dy()-1 {
+			t.Errorf("the scene is %v, not 16:9", b)
+		}
+		if opaque, ok := img.(interface{ Opaque() bool }); !ok || !opaque.Opaque() {
+			t.Errorf("the scene at %s:00 has empty pixels", hour)
+		}
+		pictures[out] = true
+	}
+	if len(pictures) != 2 {
+		t.Error("noon and night are one picture")
+	}
+}
+
+func TestAGIFMovesAndLoops(t *testing.T) {
+	t.Parallel()
+	_, out, _ := run(t, folders(t), "render --growth 0.7 --variety maple --format gif --zoom 2 --at 3 --seconds 2")
+	g, err := gif.DecodeAll(strings.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Image) != 20 || g.Delay[0] != 10 || g.LoopCount != 0 || g.Config.Width != 96 || g.Config.Height != 60 {
+		t.Errorf("%d frames of %d/100 s, looping %d times, %d×%d; want 20 of 10, forever, 96×60", len(g.Image), g.Delay[0], g.LoopCount, g.Config.Width, g.Config.Height)
+	}
+	if _, _, _, alpha := g.Image[0].At(0, 0).RGBA(); alpha != 0 {
+		t.Error("the background is not transparent")
+	}
+	if slices.EqualFunc(g.Image[1:], g.Image[:19], func(a, b *image.Paletted) bool { return bytes.Equal(a.Pix, b.Pix) }) {
+		t.Error("nothing moves")
+	}
+}
+
 func TestUsageErrorsExitTwoAndExplain(t *testing.T) {
 	t.Parallel()
 	env := folders(t)
@@ -87,7 +147,11 @@ func TestUsageErrorsExitTwoAndExplain(t *testing.T) {
 		"render",
 		"render --growth 2",
 		"render --growth 0.5 --variety baobab",
-		"render --growth 0.5 --format gif",
+		"render --growth 0.5 --format bmp",
+		"render --growth 0.5 --hour 25",
+		"render --growth 0.5 --hour NaN",
+		"render --growth 0.5 --at -1",
+		"render --growth 0.5 --format gif --seconds 0",
 		"render --growth 0.5 --scale 9",
 		"render --growth 0.5 --scale NaN",
 		"render --growth NaN",
@@ -164,7 +228,7 @@ func TestSheetTakesFlagsBeforeOrAfterItsArguments(t *testing.T) {
 	env := folders(t)
 	for _, line := range []string{"sheet --zoom 1 DIR maple", "sheet DIR --zoom 1 maple", "sheet DIR maple --zoom=1"} {
 		code, out, errs := run(t, env, line)
-		if files := strings.Fields(out); code != 0 || len(files) != 5 {
+		if files := strings.Fields(out); code != 0 || len(files) != 6 {
 			t.Errorf("%q: exit %d, %d files, %s", line, code, len(files), errs)
 		}
 	}

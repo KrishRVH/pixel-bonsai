@@ -117,6 +117,19 @@ func distance(r, g, b uint8, r2, g2, b2 int) int {
 	return dr*dr + dg*dg + db*db
 }
 
+// A cell is one character of a half-block picture: two stacked pixels, either of them empty.
+type cell struct {
+	top, low       art.Color
+	hasTop, hasLow bool
+}
+
+func cellAt(f *art.Frame, x, row int) cell {
+	var c cell
+	c.top, c.hasTop = f.Pixel(x, 2*row)
+	c.low, c.hasLow = f.Pixel(x, 2*row+1)
+	return c
+}
+
 // HalfBlocks returns a frame as terminal lines, two stacked pixels to a cell: the upper pixel as the glyph's color
 // and the lower as its background. A frame of odd height leaves its last pixel row out.
 func HalfBlocks(f *art.Frame, m Mode) []string {
@@ -126,28 +139,7 @@ func HalfBlocks(f *art.Frame, m Mode) []string {
 		b.Reset()
 		p := pen{mode: m}
 		for x := range f.Width() {
-			top, hasTop := f.Pixel(x, 2*r)
-			low, hasLow := f.Pixel(x, 2*r+1)
-			switch {
-			case hasTop && hasLow && (top == low || m == NoColor):
-				p.fill(&b, top)
-				b.WriteString("█")
-			case hasTop && hasLow:
-				p.fill(&b, top)
-				p.back(&b, low)
-				b.WriteString("▀")
-			case hasTop:
-				p.fill(&b, top)
-				p.clear(&b)
-				b.WriteString("▀")
-			case hasLow:
-				p.fill(&b, low)
-				p.clear(&b)
-				b.WriteString("▄")
-			default:
-				p.clear(&b)
-				b.WriteByte(' ')
-			}
+			p.draw(&b, cellAt(f, x, r))
 		}
 		if p.hasFg || p.hasBg {
 			b.WriteString(reset)
@@ -157,11 +149,35 @@ func HalfBlocks(f *art.Frame, m Mode) []string {
 	return lines
 }
 
-// A pen tracks the colors a line has set, so a run of cells in one color carries one escape code.
+// A pen tracks the colors the terminal has set, so a run of cells in one color carries one escape code.
 type pen struct {
 	mode         Mode
 	fg, bg       art.Color
 	hasFg, hasBg bool
+}
+
+// draw writes a cell.
+func (p *pen) draw(b *strings.Builder, c cell) {
+	switch {
+	case c.hasTop && c.hasLow && (c.top == c.low || p.mode == NoColor):
+		p.fill(b, c.top)
+		b.WriteString("█")
+	case c.hasTop && c.hasLow:
+		p.fill(b, c.top)
+		p.back(b, c.low)
+		b.WriteString("▀")
+	case c.hasTop:
+		p.fill(b, c.top)
+		p.clear(b)
+		b.WriteString("▀")
+	case c.hasLow:
+		p.fill(b, c.low)
+		p.clear(b)
+		b.WriteString("▄")
+	default:
+		p.clear(b)
+		b.WriteByte(' ')
+	}
 }
 
 // fill sets the glyph color.

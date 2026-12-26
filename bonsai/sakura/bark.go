@@ -6,94 +6,126 @@ import (
 	"github.com/KrishRVH/pixel-bonsai/art"
 )
 
-// knots are burls on the trunk: the share of its height, the side, and the stage each grows at.
-var knots = []struct {
-	share float64
-	side  float64
-	born  art.Stage
-}{{0.12, -1, art.Old}, {0.34, 1, art.Old}, {0.46, -1, art.Ancient}, {0.07, 1, art.Ancient}}
+var (
+	// bark is glossy cherry bark: plum in the shade, red-brown, and a peach sheen.
+	bark = art.Tones{0x24142a, 0x40203a, 0x662f42, 0x8f484c, 0xb96f60, 0xe2a588}
+	// bounce is the sky's light on the bark's shaded edge.
+	bounce = art.Tones{0x3a3358, 0x575080}
+	// deadwood is wood long bare of bark, bleached by the sun.
+	deadwood = art.Tones{0x4a3f55, 0x7d6f78, 0xb3a594, 0xe0d5b8, 0xfaf4dc}
+	// wireTones are the aluminium wire that sets the boughs.
+	wireTones = art.Tones{0x565b78, 0x9aa3ba, 0xe6eef2}
+)
 
-// wire draws copper wire wound round a limb in thin diagonal turns.
-func wire(c *art.Canvas, b limb) {
-	paint := func(across, _ float64) art.Color { return wireTone[b2i(across < 0)] }
-	c.Coil(art.Coil{Path: b.path, W0: b.w0, W1: b.w1, Paint: paint, Pitch: 3.2, Twist: 0.4, Duty: 0.32, Grow: 0.6})
+// A skin is how the bark wears at an age.
+type skin struct {
+	flute    float64 // how deep the long flutes along the wood are, in tones
+	dashes   float64 // the share of the rings round it that show pale lenticels
+	peel     float64 // the share of it where bands of bark curl off
+	fissures float64 // how deep the cracks of an old trunk are, in tones
 }
 
-// barkDetail draws gloss, lenticels, and knots on the trunk, then from Old a hollow and from Ancient a vein of shari.
-func barkDetail(c *art.Canvas, g float64, trunk art.Path, width float64, cover *art.Cover) {
-	if art.From(g, art.ThickeningTrunk) {
-		c.ScatterCover(cover, art.Scatter{Colors: art.Tones{bark[4]}, Density: 0.22, Salt: 8, Test: func(_, _ int, s float64) bool { return s > 0.78 }})
+// skinAt returns the bark's wear at age g: smooth and glossy when young, then dashed, then peeling, then cracked.
+func skinAt(g float64) skin {
+	return skin{
+		flute:    art.Lerp(g, []art.Step{art.At(art.YoungTree, 0.3), art.At(art.Shaped, 0.8), art.At(art.Venerable, 1.3)}),
+		dashes:   art.Steps(g, []art.Step{art.At(art.ThickeningTrunk, 0.16), art.At(art.Refined, 0.36)}),
+		peel:     art.Steps(g, []art.Step{art.At(art.Mature, 0.3), art.At(art.Ancient, 0.36)}),
+		fissures: art.Steps(g, []art.Step{art.At(art.Old, 1.2), art.At(art.Ancient, 1.7)}),
 	}
-	if art.From(g, art.Refined) {
-		c.ScatterCover(cover, art.Scatter{Colors: art.Tones{gloss}, Density: 1, Salt: 15, Test: func(_, _ int, s float64) bool { return s > 0.9 }})
-	}
-	if art.From(g, art.Mature) {
-		lenticels(c, g, cover)
-	}
-	for _, knot := range knots {
-		if art.From(g, knot.born) {
-			at := trunk.Along(knot.share)
-			w := width * (1 - 0.58*knot.share)
-			c.Blob(art.Blob{X: at.X + knot.side*w*0.42, Y: at.Y, RX: 1.3, RY: 1.7, Tones: bark, Lump: 0.2, Salt: int(knot.share * 99)})
+}
+
+// paintWood paints the boughs, the trunk over their roots, and the roots that grip the soil, and winds the wire. It
+// returns the trunk's pixels.
+func (t tree) paintWood(c *art.Canvas) []art.StrokeCell {
+	k := skinAt(t.g)
+	for n, b := range t.boughs {
+		if len(b.path) > 0 {
+			timber(c, b, k, 20+n)
 		}
 	}
-	if art.From(g, art.Old) {
-		oldBark(c, g, trunk, width, cover)
+	trunk := timber(c, t.trunk, k, 9)
+	for n, r := range t.roots {
+		timber(c, r, k, 40+n)
 	}
-}
-
-// lenticels draws the pale horizontal dashes of cherry bark, bold on a mature tree and fading with age.
-func lenticels(c *art.Canvas, g float64, cover *art.Cover) {
-	row := 2 + int(math.RoundToEven(c.Scale()))
-	density, run := 0.3, 2
-	if art.During(g, art.Mature, art.Old) {
-		density, run = 0.65, 3
-	}
-	for _, band := range []struct {
-		color     art.Color
-		low, high float64
-	}{{lenticel[0], 0.25, 0.55}, {lenticel[1], 0.5, 0.92}} {
-		test := func(_, j int, s float64) bool { return j%row == 0 && band.low < s && s < band.high }
-		c.ScatterCover(cover, art.Scatter{Colors: art.Tones{band.color}, Density: density, Salt: 5, Run: run, Test: test})
-	}
-}
-
-// oldBark draws a strip of shari torn down the trunk, deep fissures, a hollow near the foot, and from Ancient a vein
-// of deadwood up from it.
-func oldBark(c *art.Canvas, g float64, trunk art.Path, width float64, cover *art.Cover) {
-	at := trunk.Along(0.44)
-	x := at.X - 0.4*width*(1-0.58*0.44)
-	k := width / 5.8
-	strip := art.Path{{X: x + 0.5, Y: at.Y + 1.2}, {X: x - 2.6*k, Y: at.Y - 0.2*k}, {X: x - 5.6*k, Y: at.Y - 3.4*k}}
-	c.Stroke(art.Stroke{Path: strip, W0: 3.0 * k, W1: 0.5, Tones: shari, Salt: 7})
-	fissures := art.Steps(g, []art.Step{art.At(art.Old, 0.03), art.At(art.Ancient, 0.06)})
-	c.ScatterCover(cover, art.Scatter{Colors: art.Tones{bark[0]}, Density: fissures, Salt: 14, Test: func(_, _ int, s float64) bool { return 0.2 < s && s < 0.8 }})
-	foot := int(math.RoundToEven(0.2 * float64(len(trunk)-1)))
-	p := trunk[foot]
-	w := width * (1 - 0.58*0.2)
-	c.Blob(art.Blob{X: p.X - 0.15*w, Y: p.Y, RX: 0.2*w + 0.7, RY: 2.3, Tones: shari[1:], Lump: 0.1, Salt: 3})
-	c.Blob(art.Blob{X: p.X - 0.1*w + 0.2, Y: p.Y + 0.2, RX: 0.2 * w, RY: 1.8, Tones: hollow, Salt: 4})
-	if art.From(g, art.Ancient) {
-		end := int(math.RoundToEven(0.46 * float64(len(trunk)-1)))
-		vein := make(art.Path, 0, end-foot+2)
-		for _, q := range trunk[foot-2 : end] {
-			vein = append(vein, art.Point{X: q.X - 0.22*w, Y: q.Y})
+	if art.During(t.g, art.FirstWiring, art.ThickeningTrunk) {
+		for _, s := range append([]stick{t.trunk}, t.boughs...) {
+			if len(s.path) > 0 {
+				c.Coil(art.Coil{Path: s.path, Width: s.width, Tones: wireTones, Pitch: 1.9, Twist: 0.45, Duty: 0.42})
+			}
 		}
-		c.Stroke(art.Stroke{Path: vein, W0: 1.4, W1: 0.6, Tones: shari, Salt: 6})
 	}
+	return trunk
 }
 
-// petals draws petals in the air from Ancient, and from Venerable fallen on the moss, the pot, and the stand.
-func petals(c *art.Canvas, g float64) {
-	drift := art.Steps(g, []art.Step{art.At(art.Ancient, 0.04), art.At(art.Venerable, 0.055)})
-	free := func(i, j int, _ float64) bool { return !c.Has(i, j) && !c.Has(i+1, j) }
-	c.ScatterBox(0, 1, 48, 27, art.Scatter{Colors: bloom[3:6], Density: drift, Salt: 9, Test: free})
-	c.ScatterBox(0, 1, 48, 27, art.Scatter{Colors: bloom[4:6], Density: drift * 0.4, Salt: 10, Run: 2, Test: free})
-	if !art.From(g, art.Venerable) {
-		return
+// timber paints a piece of wood: round, with its shade side deep and edged in bounced light, and the bark's wear on it
+// where the wood is wide enough to show it. It returns the wood's pixels.
+func timber(c *art.Canvas, s stick, k skin, salt int) []art.StrokeCell {
+	top := float64(len(bark) - 1)
+	cells := c.Trace(s.path, s.width)
+	for _, q := range cells {
+		if _, y := c.Center(q.I, q.J); y > soilY+0.5 {
+			continue
+		}
+		px := q.Half * c.Scale()
+		round := math.Pow(art.Clamp((q.Shade-0.22)/0.68), 1.5)
+		if px < 1.2 {
+			c.Put(q.I, q.J, bark, 1+2.2*round)
+			continue
+		}
+		if px > 2.5 && q.Shade < 0.42 && math.Abs(q.Across) > 0.8 {
+			c.Put(q.I, q.J, bounce, 2.2*(math.Abs(q.Across)-0.8)/0.2*q.Shade)
+			continue
+		}
+		level := 0.88*top*round + 0.5*(art.Grain(float64(q.I)/2.3, float64(q.J)/2.3, salt)-0.5)
+		if px > 2 {
+			level += k.wear(q, min(1, 0.4+0.12*c.Scale()), salt)
+		}
+		c.Put(q.I, q.J, bark, max(0, level))
 	}
-	onSomething := func(i, j int, _ float64) bool { return c.Has(i, j) }
-	c.ScatterBox(11.8, 22.0, 36.2, 23.4, art.Scatter{Colors: bloom[4:6], Density: 0.3, Salt: 11, Test: onSomething})
-	c.ScatterBox(10.8, 23.2, 37.2, 24.0, art.Scatter{Colors: bloom[5:], Density: 0.12, Salt: 12, Test: onSomething})
-	c.ScatterBox(8, 27.6, 40, 28.2, art.Scatter{Colors: bloom[4:6], Density: 0.2, Salt: 13, Test: onSomething})
+	return cells
+}
+
+// wear returns the tones the bark's wear adds at a point. A fine of 1 shows its finest texture, and less makes it
+// broader, for a small picture.
+func (k skin) wear(q art.StrokeCell, fine float64, salt int) float64 {
+	v := (q.Across*q.Half + 0.35*q.U) * fine
+	level := 0.0
+	switch flute := art.Grain(v*1.25, q.U*0.26, salt); {
+	case flute < 0.3:
+		level = -1.2 * k.flute
+	case flute > 0.7:
+		level = 0.7 * k.flute
+	}
+	round := q.U + 0.3*q.Half*q.Across*q.Across // a ring round the wood sags toward its edges
+	ring := math.Floor(round * 1.7)
+	within := round*1.7 - ring
+	if within < 0.42 && art.Grain(q.Across*q.Half*1.3, ring*7.3, salt+3) > 1-k.dashes {
+		level += 1.5
+	}
+	if k.peel > 0 {
+		level += k.curl(q, round, salt)
+	}
+	if k.fissures > 0 && q.Shade < 0.8 && fine > 0.85 {
+		if _, inside := art.Plate(v*0.9, q.U*0.42, salt+7); inside < 0.055 {
+			level -= k.fissures
+		}
+	}
+	return level
+}
+
+// curl returns the tones a peeling band adds: fresh glossy bark laid bare, over the dark lip of the bark that curled
+// off it.
+func (k skin) curl(q art.StrokeCell, round float64, salt int) float64 {
+	band := math.Floor(round / 1.9)
+	if art.Grain(q.Across*q.Half*0.6+band*3.1, band*5.7, salt+11) > k.peel {
+		return 0
+	}
+	switch in := round/1.9 - band; {
+	case in < 0.16:
+		return -1.6
+	case in < 0.62:
+		return 0.9
+	}
+	return 0
 }

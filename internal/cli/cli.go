@@ -40,7 +40,7 @@ const usageText = `Grow a pixel bonsai in your terminal from your coding agents'
 
 Usage:
   pixel-bonsai [--color MODE]       show the live tree (q quits)
-  pixel-bonsai render [flags]       print one frame for another program
+  pixel-bonsai render [flags]       print one picture, still or moving
   pixel-bonsai record [flags]       record one model call's tokens from any harness
   pixel-bonsai sheet DIR [variety]  write PNG contact sheets of every stage
   pixel-bonsai doctor [--json]      show where usage is read from and what it counts

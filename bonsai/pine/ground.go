@@ -6,178 +6,284 @@ import (
 	"github.com/KrishRVH/pixel-bonsai/art"
 )
 
-// aboveRim clips the moss and the stone on the soil to above the pot's rim.
-func aboveRim(_, y float64) bool {
-	return y < 22.6
-}
+// The tones of what the tree stands in, shadow to lit.
+var (
+	clay     = art.Tones{0x26131b, 0x472222, 0x6a342b, 0x8c4836, 0xae6445, 0xcf8d63, 0xeebb8e} // Tokoname clay, warm red-brown
+	bloom    = art.Tones{0x5e4246, 0x8f6f69, 0xbb9f92, 0xd9c6b4}                               // the mineral bloom that creeps up old clay
+	plain    = art.Tones{0x20222d, 0x32353f, 0x4a4d54, 0x676a69, 0x8f9187}                     // a plain grey nursery pot
+	grit     = art.Tones{0x231820, 0x3f2c2a, 0x64483a, 0x8f6c50, 0xb99672}                     // fired-clay soil
+	moss     = art.Tones{0x1a3029, 0x2a4a2f, 0x466a34, 0x6f8d3d, 0xa9bb58}
+	stone    = art.Tones{0x1f2029, 0x343740, 0x51555d, 0x74787a, 0x9d9d91, 0xcbc7b2} // a weathered stone
+	rosewood = art.Tones{0x180e18, 0x2f1a22, 0x4b2a2b, 0x71432f, 0xa06b43}           // the carved stand
+)
 
-// ground draws the pot, the soil, and everything on the ground.
-func ground(c *art.Canvas, g float64) {
-	if art.During(g, art.Seed, art.ThickeningTrunk) {
-		nursery(c)
-	} else {
-		bonsaiPot(c)
-	}
-	if art.During(g, art.Seed, art.Sprout) {
-		c.Blob(art.Blob{X: 23.4, Y: 21.4, RX: 1.5, RY: 0.9, Tones: seed})
-		c.Line(24.4, 20.9, 27.0, 20.1, wing, nil)
-		c.Line(20.5, 22.0, 22.4, 21.6, soil[0], nil)
-		c.Line(25.5, 22.0, 27.5, 21.7, soil[0], nil)
-	}
-	mossOnSoil(c, g)
-	if art.From(g, art.Venerable) {
-		c.ScatterBox(14.3, soilY, 33.7, 22.4, art.Scatter{Colors: oldNeedle, Density: 0.12, Salt: 5, Run: 2})
-	}
-	if art.From(g, art.ShowTree) {
-		c.Block(art.Block{X0: 7.5, Y0: 28.4, X1: 44.5, Y1: 29.2, Tones: stand})
-		c.Block(art.Block{X0: 9, Y0: 29.2, X1: 12, Y1: 30, Tones: stand[:2]})
-		c.Block(art.Block{X0: 40, Y0: 29.2, X1: 43, Y1: 30, Tones: stand[:2]})
-		accent(c)
-	}
-}
+// The rim of the pots, and the bonsai pot's outline: its left and right edges at the lip, and its foot.
+const (
+	rim      = 24.2
+	potLeft  = 11.9
+	potRight = 36.1
+	potFoot  = 28.6
+)
 
-// nursery draws the plastic nursery pot and its soil.
-func nursery(c *art.Canvas) {
-	c.Block(art.Block{X0: 19.6, Y0: soilY, X1: 28.4, Y1: 22.4, Tones: soil, Jitter: 0.5})
-	c.Block(art.Block{X0: 19.4, Y0: 23.6, X1: 28.6, Y1: 28.0, Tones: plastic, Taper: 1.3})
-	c.Block(art.Block{X0: 18.8, Y0: 22.4, X1: 29.2, Y1: 23.6, Tones: plastic[1:]})
-}
-
-// bonsaiPot draws the deep clay pot, its rim and feet, and its soil.
-func bonsaiPot(c *art.Canvas) {
-	c.Block(art.Block{X0: 14.3, Y0: soilY, X1: 33.7, Y1: 22.6, Tones: soil, Jitter: 0.5})
-	clay(c, clayBox{x0: 13.2, y0: 22.6, x1: 34.8, y1: 23.6, lit: 0.9, salt: 1})
-	clay(c, clayBox{x0: 14.0, y0: 23.6, x1: 34.0, y1: 27.4, taper: 0.6, under: 0.9, salt: 2})
-	for _, x := range []float64{15.4, 30.6} {
-		clay(c, clayBox{x0: x, y0: 27.4, x1: x + 3.0, y1: 28.4, salt: 3})
-	}
-}
-
-// A clayBox is a box of unglazed clay, its foot narrowed by taper units on each side.
-type clayBox struct {
-	x0, y0, x1, y1 float64
-	taper          float64
-	under          float64 // the height of a darker band below its top edge
-	lit            float64 // the height of a lit line along its top edge
-	salt           int
-}
-
-// clay draws a box of unglazed clay: its left edge lit, its right side in shadow, a darker band or a lit line along
-// its top edge, and a grain that shows more at a larger scale.
-func clay(c *art.Canvas, b clayBox) {
-	for _, p := range c.Scan(b.x0, b.y0, b.x1, b.y1) {
-		inset := b.taper * (p.Y - b.y0) / (b.y1 - b.y0)
-		left, right := b.x0+inset, b.x1-inset
-		if p.Y < b.y0 || p.Y >= b.y1 || p.X < left || p.X >= right {
-			continue
-		}
-		s := 0.55 + (art.Noise(p.I, p.J, b.salt)-0.5)*0.18
-		if p.X-left < 1.0 {
-			s += 0.4
-		} else if p.X-left < 2.0 {
-			s += 0.12
-		}
-		if right-p.X < 2.2 {
-			s -= 0.45
-		}
-		if p.Y-b.y0 < b.under {
-			s -= 0.22
-		}
-		if p.Y-b.y0 < b.lit {
-			s += 0.35
-		}
-		if b.y1-p.Y < 0.8 {
-			s -= 0.18
-		}
-		c.Put(p.I, p.J, pot.Shade(art.Clamp(s), 0.1, art.Noise(p.I, p.J, b.salt+1)))
-	}
-}
-
-// mossOnSoil draws moss on the soil: patches of it from Refined, and from Established a bed of it.
-func mossOnSoil(c *art.Canvas, g float64) {
-	if art.During(g, art.Refined, art.Established) {
-		c.ScatterBox(14.3, soilY, 33.7, 22.6, art.Scatter{Colors: moss, Density: 0.5})
-		for k, x := range []float64{16.5, 19.5, 28.8, 31.8} {
-			c.Blob(art.Blob{X: x, Y: 21.7, RX: 1.9, RY: 0.9, Tones: moss, Lump: 0.2, Salt: 20 + k, Where: aboveRim})
-		}
-	}
-	if !art.From(g, art.Established) {
+// bed paints the soil behind the pot's rim, and the stone and the moss on it, for the trunk to stand in front of.
+func bed(c *art.Canvas, g float64) {
+	if !art.From(g, art.ThickeningTrunk) {
+		soilBed(c, 19.4, 28.6)
 		return
 	}
-	for k := range 8 {
-		c.Blob(art.Blob{X: 15 + 2.8*float64(k), Y: 21.3, RX: 2.4, RY: 1.6, Tones: moss, Lump: 0.2, Salt: k, Where: aboveRim})
+	soilBed(c, 12.8, 35.2)
+	if art.From(g, art.Established) {
+		rock(c)
 	}
-	for k := range 3 {
-		c.Blob(art.Blob{X: 29.5 + 2.2*float64(k), Y: 20.9, RX: 1.9, RY: 1.5, Tones: moss, Lump: 0.2, Salt: 30 + k, Where: aboveRim})
-	}
-}
-
-// stone draws a big mossy stone on the soil at the left, standing in front of the lowest tier's underside.
-func stone(c *art.Canvas) {
-	clip := func(x, y float64) bool { return aboveRim(x, y) && x > 13.9 }
-	cover := c.Blob(art.Blob{X: 17.2, Y: 20.6, RX: 4.2, RY: 3.6, Tones: stoneTone, Jitter: 0.3, Lump: 0.12, Salt: 5, Where: clip})
-	high := func(_, j int, _ float64) bool { return float64(j) < 19.6*c.Scale() }
-	c.ScatterCover(cover, art.Scatter{Colors: moss[1:], Density: 0.3, Salt: 7, Test: high})
-	c.Blob(art.Blob{X: 16.6, Y: 17.9, RX: 3.0, RY: 1.3, Tones: moss, Jitter: 0.3, Lump: 0.25, Salt: 6, Where: aboveRim})
-}
-
-// accent draws a little slate pot of grass beside the pot, on the stand, two of its blades in flower.
-func accent(c *art.Canvas) {
-	c.Block(art.Block{X0: 38.6, Y0: 26.4, X1: 43.6, Y1: 28.4, Tones: slate, Taper: 0.8, Rounding: 0.3})
-	for k, blade := range []struct{ dx, lean, h float64 }{{-1.4, -0.7, 4.2}, {-0.5, -0.2, 5.6}, {0.5, 0.25, 4.8}, {1.4, 0.7, 3.8}} {
-		x := 41.1 + blade.dx
-		tip := art.Point{X: x + blade.lean*blade.h, Y: 26.8 - blade.h}
-		path := art.Spline([]art.Point{{X: x, Y: 26.8}, {X: x + blade.lean*blade.h*0.4, Y: 26.8 - blade.h*0.65}, tip}, 3)
-		c.Stroke(art.Stroke{Path: path, W0: 0.9, W1: 0.3, Tones: grass, Salt: k})
-		if k%2 == 1 {
-			c.Blob(art.Blob{X: tip.X, Y: tip.Y, RX: 0.6, RY: 0.6, Tones: flower, Jitter: art.NoJitter})
+	if art.From(g, art.Refined) {
+		for k, x := range []float64{26.2, 28.6, 31.2, 33.4} {
+			cushionMoss(c, x, 24, 1.8, 0.9+0.25*float64(k&1), k)
 		}
 	}
 }
 
-// stemPlant draws the sprout to the whip: a thin stem with a whorl of seed needles on it, then sparse dark fascicles
-// of needles along it, and on the whip a candle at its tip.
-func stemPlant(c *art.Canvas, g float64, lk *look) {
-	path := make(art.Path, 13)
-	for k := range path {
-		path[k] = art.Point{X: axisX + 0.4*art.Wobble(float64(k)*0.5, 3)*lk.top/14, Y: baseY - lk.top*float64(k)/12}
+// ground paints the pot the trunk stands in and what the pot stands on, over the trunk's foot.
+func ground(c *art.Canvas, g float64) {
+	if !art.From(g, art.ThickeningTrunk) {
+		nursery(c)
+		return
 	}
-	tones := stem
-	if art.From(g, art.Whip) {
-		tones = olive
-	}
-	c.Stroke(art.Stroke{Path: path, W0: lk.base, W1: lk.base * 0.8, Tones: tones})
-	tip := path[len(path)-1]
-	if art.During(g, art.Sprout, art.Sapling) {
-		whorl := burst{
-			x: tip.X, y: tip.Y, length: 3.4 + 0.8*b2f(art.From(g, art.Seedling)), count: 6, colors: sprout,
-			from: -3.2, to: 0.05, salt: 1, spread: 0.1,
+	if art.From(g, art.Refined) {
+		for k, x := range []float64{13.7, 17.6, 24.4} {
+			cushionMoss(c, x, 24.3, 1.5-0.25*float64(k), 0.6, 20+k)
 		}
-		needles(c, whorl)
-		i, j := c.Cell(tip.X, tip.Y)
-		c.Put(i, j, seed[1])
 	}
-	if art.From(g, art.Sapling) {
-		count := max(2, int(math.RoundToEven(art.Steps(g, []art.Step{art.At(art.Sapling, 2), art.At(art.Whip, 4)}))))
-		for k := range count {
-			at := path.Along(0.25 + 0.5*float64(k)/float64(count-1))
-			fascicle(c, at.X, at.Y, -1.57+1.2*sign(k%2 == 1), 2.3, 0.55)
+	if art.From(g, art.ShowTree) {
+		c.Cast(24.5, 29.5, 22, 1.3)
+		stand(c)
+	} else {
+		c.Cast(24.6, 28.5, 14.5, 1.3)
+	}
+	pot(c, g)
+}
+
+// nursery paints the plain round pot a young tree is raised in.
+func nursery(c *art.Canvas) {
+	c.Cast(24.5, 28.5, 6.4, 1.1)
+	c.Turned(art.Turned{X: middle, Y0: rim, Y1: potFoot, Half: func(v float64) float64 {
+		if v < 0.24 {
+			return 5.4
 		}
-		fascicle(c, tip.X, tip.Y, -1.57, 2.8, 0.9)
-	}
-	if art.From(g, art.Whip) {
-		i, j := c.Cell(tip.X, tip.Y-1.0)
-		candle(c, i, j)
+		return 4.8 - 1.05*v
+	}, Tones: plain, Jitter: art.NoJitter, Glaze: func(u, v, shade float64) float64 {
+		level := 0.9 - 2.6*math.Max(0, u+0.15) - plain.Level(shade) + 2.1 // lit from the side in upright bands
+		switch {
+		case v < 0.08:
+			return level + 1.1
+		case v < 0.24:
+			return level + 0.3
+		case v < 0.33:
+			return level - 1.5
+		}
+		return level + 0.5*math.Sin(v*27+0.6*u) // the potter's rings
+	}})
+}
+
+// soilBed paints a mound of gritty soil from x0 to x1 behind a pot's rim.
+func soilBed(c *art.Canvas, x0, x1 float64) {
+	size := max(1.7, 0.45*c.Scale())
+	for _, p := range c.Scan(x0, 23, x1, rim+0.3) {
+		u := 2*(p.X-x0)/(x1-x0) - 1
+		if p.Y >= 23.3+0.8*u*u*u*u+0.25*art.Grain(p.X*1.7, 0, 21) {
+			c.Put(p.I, p.J, grit, grit.Level(0.1+0.75*art.Grain(p.X*size, p.Y*size, 22)))
+		}
 	}
 }
 
-// fascicle draws a small dark tuft of needles, a V of three spread apart with lit tips, from the node (x, y) leaning
-// toward angle.
-func fascicle(c *art.Canvas, x, y, angle, length, spread float64) {
-	for _, da := range []float64{-spread, 0, spread} {
-		ex, ey := x+math.Cos(angle+da)*length, y+math.Sin(angle+da)*length
-		c.Line(x, y, ex, ey, needle[2], nil)
-		i, j := c.Cell(ex, ey)
-		c.Put(i, j, needle[4])
+// cushionMoss paints a cushion of moss.
+func cushionMoss(c *art.Canvas, x, y, rx, ry float64, salt int) {
+	dots := []art.Stamp{art.NewStamp("#"), art.NewStamp("+#"), art.NewStamp("+", "#")}
+	c.Clump(art.Clump{X: x, Y: y, RX: rx, RY: ry, Salt: 300 + salt}, art.Foliage{Tones: moss, Leaves: dots, Gap: 2.3, Loose: 0.2, Mottle: 0.5, Fill: 0.75, Body: 0.7})
+}
+
+// rock paints a weathered stone on the soil, cut in facets, with moss on its shoulder.
+func rock(c *art.Canvas) {
+	c.Blob(art.Blob{
+		X: 15.2, Y: 23, RX: 2.3, RY: 2.5, Tones: stone, Lump: 0.14, Salt: 6,
+		Where: func(_, y float64) bool { return y < rim+0.2 },
+		Skin: func(x, y, _ float64) float64 {
+			id, inside := art.Plate(x*0.75+0.3*y, y*0.8, 31)
+			if inside < 0.35/c.Scale() {
+				return -1.5
+			}
+			return 2 * (art.Noise(id, 3, 31) - 0.6)
+		},
+	})
+	cushionMoss(c, 16, 20.9, 1.2, 0.5, 15)
+	cushionMoss(c, 13.6, 24, 1.3, 0.8, 16)
+}
+
+// A mark says how a place on the pot is shaped: tones added to the face there, and whether there is clay at all.
+type mark func(x, y float64) (lift float64, on bool)
+
+// clayFace paints a face of the pot from its left to its right edge: rounded a little at both ends, streaked by the
+// potter's knife, and with bloom over its lowest part once the pot is old.
+func clayFace(c *art.Canvas, x0, y0, x1, y1, taper, age float64, m mark) {
+	for _, p := range c.Scan(x0, y0, x1, y1) {
+		inset := taper * (p.Y - y0) / (y1 - y0)
+		u := (p.X - x0 - inset) / (x1 - x0 - 2*inset)
+		if u < 0 || u >= 1 || p.Y < y0 || p.Y >= y1 {
+			continue
+		}
+		lift, on := m(p.X, p.Y)
+		if !on {
+			continue
+		}
+		level := lift + 3.9 - 1.9*u - 1.6*art.Smooth((u-0.93)*14) + 0.7*art.Smooth((0.03-u)*30)
+		level += 0.9 * (art.Grain(p.X*0.8, p.Y*3.2, 501) - 0.5)
+		if age > 0 && art.Grain(p.X*1.5, p.Y*1.9, 502) > 1.12-0.5*age*(p.Y-rim)/(potFoot-rim) {
+			c.Put(p.I, p.J, bloom, max(0, level-1.2))
+			continue
+		}
+		c.Put(p.I, p.J, clay, max(0, level))
+	}
+}
+
+// pot paints the Tokoname pot: a rectangle with a rolled lip, a framed panel of carved waves, and cloud feet.
+func pot(c *art.Canvas, g float64) {
+	line := 1 / c.Scale()
+	age := art.Lerp(g, []art.Step{art.At(art.Refined, 0), art.At(art.Mature, 0.7), art.At(art.Venerable, 1.05)})
+	feet(c, age)
+	clayFace(c, potLeft+0.8, 24.9, potRight-0.8, 27.75, 0.7, age, func(x, y float64) (float64, bool) {
+		switch {
+		case y < 25.15+line: // the lip's shadow
+			return -1.7, true
+		case y > 27.75-line:
+			return -1.2, true
+		}
+		return panel(c, x, y), true
+	})
+	clayFace(c, potLeft, rim, potRight, 25.1, 0, 0, func(_, y float64) (float64, bool) {
+		switch {
+		case y < rim+max(line, 0.25):
+			return 1.3, true
+		case y > 25.1-line:
+			return -1.2, true
+		}
+		return 0, true
+	})
+}
+
+// The carved panel on the pot's face.
+const (
+	panelLeft  = 15
+	panelRight = 33
+	panelTop   = 25.6
+	panelFoot  = 27.35
+)
+
+// Waves are one length of the running scroll carved in the panel, drawn by hand for large and middling pictures: '+' for
+// a ridge that catches the light, '-' for a cut, and '.' for the ground between.
+var (
+	largeWaves = []string{
+		"...+++......",
+		".++---++....",
+		"+--.++--+..+",
+		"+-.+--+-+-+-",
+		"+-.+-.-+-+-.",
+		"-+--+++-+-..",
+		"--+++---....",
+	}
+	smallWaves = []string{
+		".++...",
+		"+--+.+",
+		"+-+-+-",
+		"-++--.",
+	}
+)
+
+// panel returns the relief of the pot's face: a sunken frame round a running scroll of waves. A small picture has none.
+func panel(c *art.Canvas, x, y float64) float64 {
+	line := 1 / c.Scale()
+	if x < panelLeft || x > panelRight || y < panelTop || y > panelFoot || c.Scale() < 1.75 {
+		return 0
+	}
+	switch {
+	case y < panelTop+line || x < panelLeft+line:
+		return -1.6
+	case y > panelFoot-line || x > panelRight-line:
+		return 1.1
+	}
+	waves := smallWaves
+	if c.Scale() >= 3.8 {
+		waves = largeWaves
+	}
+	i, j := c.Cell(x-panelLeft, y-panelTop)
+	if j < 1 || j > len(waves) {
+		return -0.5
+	}
+	switch row := waves[j-1]; row[max(0, i-1)%len(row)] {
+	case '+':
+		return 0.9
+	case '-':
+		return -1.4
+	}
+	return -0.4
+}
+
+// feet paints the pot's cloud feet, each a scroll that steps up toward the middle.
+func feet(c *art.Canvas, age float64) {
+	const wide = 4.0
+	line := 1 / c.Scale()
+	for _, left := range []float64{potLeft + 1.6, potRight - 1.6 - wide} {
+		clayFace(c, left, 27.6, left+wide, potFoot, 0, age, func(x, y float64) (float64, bool) {
+			in := x - left
+			dim := 0.0
+			if left > middle {
+				in, dim = left+wide-x, -1.3
+			}
+			drop := footDrop(in)
+			switch {
+			case y > drop:
+				return 0, false
+			case y > drop-line || (in > 1.9 && in < 1.9+line):
+				return dim - 1.4, true
+			}
+			return dim, true
+		})
+	}
+}
+
+// footDrop returns how low a cloud foot hangs at a distance in from its outer edge.
+func footDrop(in float64) float64 {
+	switch {
+	case in < 1.9:
+		return potFoot
+	case in < 2.9:
+		return potFoot - 0.35
+	}
+	return potFoot - 0.65
+}
+
+// stand paints the carved display stand: a slab with a lit edge, an apron cut through with a row of slots, and
+// feet that curl in under it.
+func stand(c *art.Canvas) {
+	line := 1 / c.Scale()
+	for _, p := range c.Scan(4.4, potFoot-0.1, 44.6, 30) {
+		in := min(p.X-4.4, 44.6-p.X)
+		level := 2.4 - 0.03*(p.X-4.4) + 1.3*(art.Grain(p.X*0.5, p.Y*5, 511)-0.5)
+		switch {
+		case in < 0:
+			continue
+		case p.Y < potFoot-0.1+line:
+			level += 1.4
+		case p.Y < 29:
+		case p.Y < 29+line:
+			level = 0
+		case p.Y < 29.45 && in > 1:
+			if lace := math.Mod(p.X+40, 1.6); lace > 0.5 && lace < 1.1 && c.Scale() > 2 {
+				level = 0
+			}
+		case in > 0.6+0.9*(p.Y-29.4)/0.6 && in < 3.9-0.9*(p.Y-29.4)/0.6:
+			level--
+		default:
+			continue
+		}
+		c.Put(p.I, p.J, rosewood, max(0, level))
 	}
 }

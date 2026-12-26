@@ -11,13 +11,23 @@ type Variety struct {
 	Signature []Color
 
 	// Draw paints the tree at age g, 0 for a seed to 1 for a venerable tree. It must give the same pixels for the
-	// same age and scale on every call.
+	// same age, scale, and moment on every call, and in calm air the pixels of the still tree: only the wind, through
+	// [Canvas.Sway] and [Canvas.Breeze], moves it.
 	Draw func(c *Canvas, g float64)
+
+	// Air paints what moves around the tree at age g whether or not the wind blows, over the tree: petals, fireflies, a
+	// visitor. It draws every frame, so it stays small.
+	Air func(c *Canvas, g float64, sky Sky)
+
+	// Backdrop paints the place the tree stands in, behind the tree, over the whole canvas. It changes with the sky
+	// and with sky.Drift, and not from frame to frame.
+	Backdrop func(c *Canvas, sky Sky)
 }
 
-// Render draws the variety at age g on a canvas of [Size](scale) and returns the frame.
+// Render draws the variety at age g, still and alone, on a canvas of [Size](scale) and returns the frame.
 func (v Variety) Render(g, scale float64) *Frame {
 	c := NewCanvas(scale)
 	v.Draw(c, g)
+	v.Air(c, g, SkyAt(Noon))
 	return c.Frame()
 }

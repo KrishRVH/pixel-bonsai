@@ -5,7 +5,8 @@ import "math"
 // A Color is an opaque 24-bit RGB color, written 0xRRGGBB.
 type Color uint32
 
-// Tones are colors ordered from shadow to lit.
+// Tones are colors ordered from shadow to lit. Good tones shift hue as they climb, as a painter's do: shadows lean to
+// blue or violet, and lights to cream or gold.
 type Tones []Color
 
 // RGB returns the color made of three channels.
@@ -41,13 +42,31 @@ func Mix(a, b Color, t float64) Color {
 }
 
 func mixChannel(p, q uint8, t float64) uint8 {
-	v := math.RoundToEven(float64(p) + (float64(q)-float64(p))*t)
-	return uint8(max(0, min(255, v)))
+	return channel(float64(p) + (float64(q)-float64(p))*t)
 }
 
-// Shade returns the tone for shade s in [0, 1], 0 shadow and 1 lit. The noise value n in [0, 1) moves s by up to
-// jitter/2 either way, so the edge between two tones breaks up into dither.
-func (t Tones) Shade(s, jitter, n float64) Color {
-	k := int((s + (n-0.5)*jitter) * float64(len(t)))
-	return t[max(0, min(len(t)-1, k))]
+func channel(v float64) uint8 {
+	return uint8(max(0, min(255, math.RoundToEven(v))))
+}
+
+// Under returns the color as it looks under light of another color: white leaves it alone, and a deep blue is
+// moonlight.
+func (c Color) Under(light Color) Color {
+	r, g, b := c.RGB()
+	lr, lg, lb := light.RGB()
+	return RGB(channel(float64(r)*float64(lr)/255), channel(float64(g)*float64(lg)/255), channel(float64(b)*float64(lb)/255))
+}
+
+// Level returns the level among the tones for shade s in [0, 1], 0 shadow and 1 lit.
+func (t Tones) Level(s float64) float64 {
+	return s*float64(len(t)) - 0.5
+}
+
+// Toward returns the tones each mixed a fraction amount of the way to a color, as distance fades them into haze.
+func (t Tones) Toward(col Color, amount float64) Tones {
+	out := make(Tones, len(t))
+	for k, tone := range t {
+		out[k] = Mix(tone, col, amount)
+	}
+	return out
 }

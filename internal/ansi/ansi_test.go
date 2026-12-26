@@ -21,7 +21,7 @@ func frame() *art.Frame {
 		x, y int
 		col  art.Color
 	}{{0, 0, a}, {0, 1, b}, {1, 0, a}, {2, 1, c}, {3, 0, d}, {3, 1, d}} {
-		cv.Put(p.x, p.y, p.col)
+		cv.Dab(p.x, p.y, p.col)
 	}
 	return cv.Frame()
 }

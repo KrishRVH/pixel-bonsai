@@ -5,10 +5,11 @@ import (
 	"math"
 )
 
-// NoJitter is the Jitter of a shape shaded with no dither at all, since a Jitter left at zero takes the kit's default.
+// NoJitter is the Jitter of a shape shaded with no broken edges between its tones, since a Jitter left at zero takes
+// the kit's default.
 const NoJitter = -1
 
-// jitterOr returns a shape's dither: none for [NoJitter], def when left at zero, and v otherwise.
+// jitterOr returns a shape's jitter: none for [NoJitter], def when left at zero, and v otherwise.
 func jitterOr(v, def float64) float64 {
 	if v < 0 {
 		return 0
@@ -24,48 +25,98 @@ func orDefault(v, def float64) float64 {
 	return v
 }
 
+// clusterSize is how many pixels across the clusters are that a jittered edge between tones breaks into.
+const clusterSize = 2.3
+
+// Level returns the level of tones for a shade at pixel (i, j), moved by up to jitter/2 of the whole run of tones
+// either way, so the edge between two tones breaks into clusters as a drawn one does.
+func Level(tones Tones, shade, jitter float64, i, j, salt int) float64 {
+	n := 0.75*Grain(float64(i)/clusterSize, float64(j)/clusterSize, salt) + 0.25*Noise(i, j, salt)
+	return tones.Level(shade + (n-0.5)*jitter)
+}
+
 // A StrokeCell is one pixel of a stroke: U, how far along the stroke it lies in units, and F, that as a share of the
-// stroke's length; Across, where it lies from -1 at one edge to 1 at the other; and its shade.
+// stroke's length; Across, where it lies from -1 at one edge to 1 at the other; Half, half the stroke's width there in
+// units; and its shade.
 type StrokeCell struct {
-	I, J                int
-	U, F, Across, Shade float64
+	I, J                      int
+	U, F, Across, Half, Shade float64
 }
 
 type segment struct{ ax, ay, dx, dy, n, u0 float64 }
 
-// Trace measures a stroke along a path, w0 units wide at its start and w1 at its end, without painting it. A stroke is
-// at least a pixel wide, and each pixel appears once, measured from its nearest segment.
-func (c *Canvas) Trace(path Path, w0, w1 float64) []StrokeCell {
+// Trace measures a stroke along a path without painting it, width giving its width in units at each share of its
+// length. A stroke is at least a pixel wide, and each pixel appears once, measured from its nearest segment.
+func (c *Canvas) Trace(path Path, width func(f float64) float64) []StrokeCell {
 	segs, total := segments(path)
+	width, widest := tabled(width)
 	floor := 0.6 / c.scale
-	reach := max(w0, w1)/2 + floor
-	var cells []StrokeCell
-	var dist []float64
-	index := map[cellKey]int{}
+	reach := 1.05 * max(floor, widest/2)
+	x0, y0, x1, y1 := bounds(path)
+	i0, j0, i1, j1 := c.window(x0-reach, y0-reach, x1+reach, y1+reach)
+	if i1 <= i0 || j1 <= j0 {
+		return nil
+	}
+	span := i1 - i0
+	near := nearest{index: make([]int32, span*(j1-j0))}
 	for _, s := range segs {
-		x0, x1 := min(s.ax, s.ax+s.dx)-reach, max(s.ax, s.ax+s.dx)+reach
-		y0, y1 := min(s.ay, s.ay+s.dy)-reach, max(s.ay, s.ay+s.dy)+reach
-		for _, p := range c.Scan(x0, y0, x1, y1) {
-			t := Clamp(((p.X-s.ax)*s.dx + (p.Y-s.ay)*s.dy) / (s.n * s.n))
-			f := (s.u0 + t*s.n) / total
-			half := max((w0+(w1-w0)*f)/2, floor)
-			ox, oy := (p.X-s.ax-t*s.dx)/half, (p.Y-s.ay-t*s.dy)/half
-			d := ox*ox + oy*oy
-			if d > 1 {
-				continue
-			}
-			cell := StrokeCell{p.I, p.J, s.u0 + t*s.n, f, (ox*-s.dy + oy*s.dx) / s.n, Lit(ox, oy)}
-			key := cellKey{p.I, p.J}
-			if k, ok := index[key]; !ok {
-				index[key] = len(cells)
-				cells = append(cells, cell)
-				dist = append(dist, d)
-			} else if d < dist[k] {
-				cells[k], dist[k] = cell, d
+		a0, b0, a1, b1 := c.window(min(s.ax, s.ax+s.dx)-reach, min(s.ay, s.ay+s.dy)-reach, max(s.ax, s.ax+s.dx)+reach, max(s.ay, s.ay+s.dy)+reach)
+		for j := b0; j < b1; j++ {
+			for i := a0; i < a1; i++ {
+				if cell, d, ok := s.measure(c, i, j, total, floor, width); ok {
+					near.offer((j-j0)*span+i-i0, cell, d)
+				}
 			}
 		}
 	}
-	return cells
+	return near.cells
+}
+
+// tabled returns a width read from a table of 64 even steps, since a trace asks for it many times a pixel, and the
+// widest it gets.
+func tabled(width func(f float64) float64) (read func(f float64) float64, widest float64) {
+	const steps = 64
+	var table [steps + 2]float64
+	for k := range table {
+		table[k] = width(min(1, float64(k)/steps))
+		widest = max(widest, table[k])
+	}
+	return func(f float64) float64 {
+		k := int(f * steps)
+		return table[k] + (table[k+1]-table[k])*(f*steps-float64(k))
+	}, widest
+}
+
+// nearest collects a stroke's cells, each pixel's from the segment it lies nearest.
+type nearest struct {
+	index []int32 // each pixel's place in cells, from 1
+	cells []StrokeCell
+	dist  []float64
+}
+
+// offer keeps a cell for the pixel at an index if it is the pixel's first or its nearest yet.
+func (n *nearest) offer(pixel int, cell StrokeCell, d float64) {
+	at := &n.index[pixel]
+	if *at == 0 {
+		n.cells, n.dist = append(n.cells, cell), append(n.dist, d)
+		*at = int32(len(n.cells)) // #nosec G115 -- A canvas has far fewer pixels than an int32 counts.
+	} else if d < n.dist[*at-1] {
+		n.cells[*at-1], n.dist[*at-1] = cell, d
+	}
+}
+
+// measure places pixel (i, j) against the segment and returns how far off its line it lies, squared, in half widths,
+// and whether that is within the stroke.
+func (s segment) measure(c *Canvas, i, j int, total, floor float64, width func(f float64) float64) (cell StrokeCell, d float64, ok bool) {
+	x, y := c.Center(i, j)
+	t := Clamp(((x-s.ax)*s.dx + (y-s.ay)*s.dy) / (s.n * s.n))
+	f := (s.u0 + t*s.n) / total
+	half := max(width(f)/2, floor)
+	ox, oy := (x-s.ax-t*s.dx)/half, (y-s.ay-t*s.dy)/half
+	if d = ox*ox + oy*oy; d > 1 {
+		return cell, d, false
+	}
+	return StrokeCell{i, j, s.u0 + t*s.n, f, (ox*-s.dy + oy*s.dx) / s.n, half, Lit(ox, oy)}, d, true
 }
 
 // segments returns a path's segments, each with its length and its start's distance along the path, and the path's
@@ -87,76 +138,70 @@ func segments(path Path) ([]segment, float64) {
 	return segs, total
 }
 
-// A Stroke is a tapered line along a path: a trunk, a branch, a twig, or a root, lit on its upper left edge.
-type Stroke struct {
-	Path   Path
-	W0, W1 float64 // width in units at the start and at the end
-	Tones  Tones   // nil measures the stroke without painting it
-	Jitter float64 // dither between tones; 0 takes 0.25, NoJitter none
-	Salt   int
+// Taper returns a width that runs evenly from w0 at a stroke's start to w1 at its end.
+func Taper(w0, w1 float64) func(f float64) float64 {
+	return func(f float64) float64 { return w0 + (w1-w0)*f }
 }
 
-// Stroke paints a stroke and returns its cover.
-func (c *Canvas) Stroke(s Stroke) *Cover {
-	jitter := jitterOr(s.Jitter, 0.25)
-	cover := NewCover()
-	for _, cell := range c.Trace(s.Path, s.W0, s.W1) {
-		cover.push(cell.I, cell.J, cell.Shade)
-		if len(s.Tones) > 0 {
-			c.Put(cell.I, cell.J, s.Tones.Shade(cell.Shade, jitter, Noise(cell.I, cell.J, s.Salt)))
+// A Stroke is a line with body along a path: a trunk, a branch, a twig, or a root, round and lit from the upper left.
+type Stroke struct {
+	Path   Path
+	Width  func(f float64) float64 // width in units at each share of the length; [Taper] for an even one
+	Tones  Tones
+	Jitter float64 // clusters between tones; 0 takes 0.12, NoJitter none
+	Salt   int
+	Bark   func(cell StrokeCell) float64 // when set, tones added to each pixel's level: plates, cracks, sheen
+}
+
+// Stroke paints a stroke.
+func (c *Canvas) Stroke(s Stroke) {
+	jitter := jitterOr(s.Jitter, 0.12)
+	for _, cell := range c.Trace(s.Path, s.Width) {
+		level := Level(s.Tones, cell.Shade, jitter, cell.I, cell.J, s.Salt)
+		if s.Bark != nil {
+			level += s.Bark(cell)
 		}
+		c.Put(cell.I, cell.J, s.Tones, max(0, level))
 	}
-	return cover
 }
 
 // A Coil is wire wound round a stroke: a diagonal stripe every Pitch units along it.
 type Coil struct {
-	Path   Path
-	W0, W1 float64 // the widths of the stroke it winds round
-	Color  Color
-	Paint  func(across, shade float64) Color // when set, colors each pixel by its side and shade instead of Color
-	Pitch  float64                           // units between turns; 0 takes 3
-	Twist  float64                           // how far a turn slants across the stroke; 0 takes 0.35
-	Duty   float64                           // the share of each turn the wire covers; 0 takes 0.45
-	Grow   float64                           // width the wire adds to the stroke's, in units
-	Test   func(i, j int) bool               // when set, a pixel is wound only where it reports true
+	Path  Path
+	Width func(f float64) float64 // the width of the stroke it winds round
+	Tones Tones
+	Pitch float64 // units between turns
+	Twist float64 // how far a turn slants across the stroke
+	Duty  float64 // the share of each turn the wire covers
 }
 
-// Coil paints wire and returns the pixels it set.
-func (c *Canvas) Coil(w Coil) []image.Point {
-	pitch, twist, duty := orDefault(w.Pitch, 3), orDefault(w.Twist, 0.35), orDefault(w.Duty, 0.45)
-	var out []image.Point
-	for _, cell := range c.Trace(w.Path, w.W0+w.Grow, w.W1+w.Grow) {
-		turn := cell.U/pitch + twist*cell.Across
-		if turn-math.Floor(turn) >= duty || (w.Test != nil && !w.Test(cell.I, cell.J)) {
-			continue
+// Coil paints wire, with its shadow on the bark after each turn.
+func (c *Canvas) Coil(w Coil) {
+	for _, cell := range c.Trace(w.Path, w.Width) {
+		turn := cell.U/w.Pitch + w.Twist*cell.Across
+		switch turn -= math.Floor(turn); {
+		case turn < w.Duty:
+			c.Put(cell.I, cell.J, w.Tones, w.Tones.Level(cell.Shade))
+		case turn < w.Duty+0.2:
+			c.Dim(cell.I, cell.J, 1)
 		}
-		col := w.Color
-		if w.Paint != nil {
-			col = w.Paint(cell.Across, cell.Shade)
-		}
-		c.Put(cell.I, cell.J, col)
-		out = append(out, image.Point{X: cell.I, Y: cell.J})
 	}
-	return out
 }
 
-// A Blob is a filled ellipse, shaded lit on its upper left with a dithered edge between tones: foliage, moss, stones.
+// A Blob is a filled ellipse, shaded as a ball with clusters between its tones: moss, stones, a far tree.
 type Blob struct {
 	X, Y, RX, RY float64
 	Tones        Tones
-	Jitter       float64                 // dither between tones; 0 takes 0.5, NoJitter none
-	Lump         float64                 // 0 to about 0.4 makes the outline uneven
-	Salt         int                     // varies the dither and the lumps
-	Where        func(x, y float64) bool // when set, clips the blob to the points in units where it reports true
+	Lump         float64                           // 0 to about 0.4 makes the outline uneven
+	Salt         int                               // varies the clusters and the lumps
+	Where        func(x, y float64) bool           // when set, clips the blob to the points in units where it reports true
+	Skin         func(x, y, shade float64) float64 // when set, tones added to each pixel's level: facets, veins, cracks
 }
 
-// Blob paints a blob and returns its cover.
-func (c *Canvas) Blob(b Blob) *Cover {
-	jitter := jitterOr(b.Jitter, 0.5)
+// Blob paints a blob.
+func (c *Canvas) Blob(b Blob) {
 	p, q := Noise(b.Salt, 3, 0)*2*math.Pi, Noise(b.Salt, 4, 0)*2*math.Pi
 	reach := 1 + b.Lump
-	cover := NewCover()
 	for _, s := range c.Scan(b.X-b.RX*reach, b.Y-b.RY*reach, b.X+b.RX*reach, b.Y+b.RY*reach) {
 		nx, ny := (s.X-b.X)/b.RX, (s.Y-b.Y)/b.RY
 		edge := 1.0
@@ -164,30 +209,65 @@ func (c *Canvas) Blob(b Blob) *Cover {
 			a := math.Atan2(ny, nx)
 			edge += b.Lump * (0.6*math.Sin(3*a+p) + 0.4*math.Sin(5*a+q))
 		}
-		r2 := nx*nx + ny*ny
-		if r2 > edge*edge || (b.Where != nil && !b.Where(s.X, s.Y)) {
+		if nx*nx+ny*ny > edge*edge || (b.Where != nil && !b.Where(s.X, s.Y)) {
 			continue
 		}
-		shade := Lit(nx, ny)
-		cover.push(s.I, s.J, shade)
-		c.Put(s.I, s.J, b.Tones.Shade(shade, jitter, Noise(s.I, s.J, b.Salt)))
+		shade := Lit(nx/edge, ny/edge)
+		level := Level(b.Tones, shade, 0.2, s.I, s.J, b.Salt)
+		if b.Skin != nil {
+			level += b.Skin(s.X, s.Y, shade)
+		}
+		c.Put(s.I, s.J, b.Tones, max(0, level))
 	}
-	return cover
 }
 
-// A Block is a shaded box lit on its left and top: a pot, a stand, a label.
+// A Turned shape is one made on a wheel: a pot, a bowl, a lantern, round from side to side and any outline from top
+// to bottom.
+type Turned struct {
+	X, Y0, Y1 float64
+	Half      func(v float64) float64 // half the width in units at each share of the height, from 0 at the top
+	Tones     Tones
+	Jitter    float64 // clusters between tones; 0 takes 0.08, NoJitter none
+	Salt      int
+	Glaze     func(u, v, shade float64) float64 // when set, tones added at u across, -1 to 1, and v down, 0 to 1
+}
+
+// Turned paints a turned shape.
+func (c *Canvas) Turned(t Turned) {
+	jitter := jitterOr(t.Jitter, 0.08)
+	widest := 0.0
+	for k := range 17 {
+		widest = max(widest, t.Half(float64(k)/16))
+	}
+	for _, s := range c.Scan(t.X-widest*1.05, t.Y0, t.X+widest*1.05, t.Y1) {
+		v := (s.Y - t.Y0) / (t.Y1 - t.Y0)
+		if v < 0 || v >= 1 {
+			continue
+		}
+		u := (s.X - t.X) / t.Half(v)
+		if u <= -1 || u >= 1 {
+			continue
+		}
+		shade := Lit(u*0.96, 0.25*(2*v-1))
+		level := Level(t.Tones, shade, jitter, s.I, s.J, t.Salt)
+		if t.Glaze != nil {
+			level += t.Glaze(u, v, shade)
+		}
+		c.Put(s.I, s.J, t.Tones, max(0, level))
+	}
+}
+
+// A Block is a flat-sided box lit toward its upper left: a stand, a board, a tray, a label.
 type Block struct {
 	X0, Y0, X1, Y1 float64
 	Tones          Tones
-	Taper          float64 // narrows the foot by this many units on each side
-	Rounding       float64 // rounds the corners, from 0 for a box to 1 for an ellipse
-	Jitter         float64 // dither between tones; 0 is none
-	Salt           int
+	Taper          float64                           // narrows the foot by this many units on each side
+	Rounding       float64                           // rounds the corners, from 0 for a box to 1 for an ellipse
+	Face           func(x, y, shade float64) float64 // when set, tones added to each pixel's level: wood, bevels, wear
 }
 
-// Block paints a block and returns its cover.
-func (c *Canvas) Block(b Block) *Cover {
-	cover := NewCover()
+// Block paints a block.
+func (c *Canvas) Block(b Block) {
 	for _, s := range c.Scan(b.X0, b.Y0, b.X1, b.Y1) {
 		if s.Y < b.Y0 || s.Y >= b.Y1 {
 			continue
@@ -201,42 +281,41 @@ func (c *Canvas) Block(b Block) *Cover {
 		if b.Rounding != 0 && superellipse(nx, ny, 2+8*(1-b.Rounding)) > 1 {
 			continue
 		}
-		shade := Lit(nx, ny)
-		cover.push(s.I, s.J, shade)
-		c.Put(s.I, s.J, b.Tones.Shade(shade, b.Jitter, Noise(s.I, s.J, b.Salt)))
+		shade := slant(nx, ny)
+		level := b.Tones.Level(shade)
+		if b.Face != nil {
+			level += b.Face(s.X, s.Y, shade)
+		}
+		c.Put(s.I, s.J, b.Tones, max(0, level))
 	}
-	return cover
 }
 
 func superellipse(nx, ny, e float64) float64 {
 	return math.Pow(math.Abs(nx), e) + math.Pow(math.Abs(ny), e)
 }
 
-// A Polygon is a filled shape through points in units, shaded lit on its upper left across its extent: a pad's flat
-// underside, a jin, a leaf.
+// A Polygon is a filled shape through points in units, lit toward its upper left across its extent: a jin, a roof, a
+// leaf.
 type Polygon struct {
 	Points []Point
 	Tones  Tones
-	Jitter float64 // dither between tones; 0 takes 0.25, NoJitter none
+	Jitter float64 // clusters between tones; 0 takes 0.12, NoJitter none
 	Salt   int
 }
 
-// Polygon paints a polygon and returns its cover.
-func (c *Canvas) Polygon(p Polygon) *Cover {
-	jitter := jitterOr(p.Jitter, 0.25)
+// Polygon paints a polygon.
+func (c *Canvas) Polygon(p Polygon) {
+	jitter := jitterOr(p.Jitter, 0.12)
 	x0, y0, x1, y1 := bounds(p.Points)
 	cx, cy := (x0+x1)/2, (y0+y1)/2
 	hw, hh := orDefault((x1-x0)/2, 1), orDefault((y1-y0)/2, 1)
-	cover := NewCover()
 	for _, s := range c.Scan(x0, y0, x1, y1) {
 		if !insidePolygon(p.Points, s.X, s.Y) {
 			continue
 		}
-		shade := Lit((s.X-cx)/hw, (s.Y-cy)/hh)
-		cover.push(s.I, s.J, shade)
-		c.Put(s.I, s.J, p.Tones.Shade(shade, jitter, Noise(s.I, s.J, p.Salt)))
+		shade := slant((s.X-cx)/hw, (s.Y-cy)/hh)
+		c.Put(s.I, s.J, p.Tones, max(0, Level(p.Tones, shade, jitter, s.I, s.J, p.Salt)))
 	}
-	return cover
 }
 
 func bounds(points []Point) (x0, y0, x1, y1 float64) {
@@ -259,23 +338,22 @@ func insidePolygon(points []Point, x, y float64) bool {
 	return inside
 }
 
-// Line paints a one-pixel line between two points in units: a needle, a crack, a blade of grass. When test is set, a
-// pixel is painted only where it reports true; every pixel is tested before any is painted. Returns the pixels it set.
-func (c *Canvas) Line(x0, y0, x1, y1 float64, col Color, test func(i, j int) bool) []image.Point {
+// Line returns the pixels of a one-pixel line between two points in units, in order from the first: a needle, a crack,
+// a blade of grass, for the caller to paint.
+func (c *Canvas) Line(x0, y0, x1, y1 float64) []image.Point {
 	i0, j0 := c.Cell(x0, y0)
 	i1, j1 := c.Cell(x1, y1)
 	steps := max(abs(i1-i0), abs(j1-j0), 1)
 	out := make([]image.Point, 0, steps+1)
 	for k := 0; k <= steps; k++ {
 		t := float64(k) / float64(steps)
-		i := int(math.RoundToEven(float64(i0) + float64(i1-i0)*t))
-		j := int(math.RoundToEven(float64(j0) + float64(j1-j0)*t))
-		if test == nil || test(i, j) {
-			out = append(out, image.Point{X: i, Y: j})
+		p := image.Point{
+			X: int(math.RoundToEven(float64(i0) + float64(i1-i0)*t)),
+			Y: int(math.RoundToEven(float64(j0) + float64(j1-j0)*t)),
 		}
-	}
-	for _, p := range out {
-		c.Put(p.X, p.Y, col)
+		if len(out) == 0 || out[len(out)-1] != p {
+			out = append(out, p)
+		}
 	}
 	return out
 }
@@ -287,48 +365,55 @@ func abs(n int) int {
 	return n
 }
 
-// A Scatter is per-pixel detail: blossoms, bark flecks, petals. It is placed per pixel, so a larger scale shows more
-// of it.
-type Scatter struct {
-	Colors  Tones   // each marked pixel takes one, picked by noise
-	Density float64 // the chance that a pixel is marked
-	Salt    int
-	Run     int                                // pixels in each horizontal dash; 0 takes 1
-	Test    func(i, j int, shade float64) bool // when set, a pixel is marked only where it reports true
-}
-
-// ScatterCover marks pixels of a cover, keeping each dash inside it, and returns the pixels it set. Test sees each
-// pixel's shade in the cover.
-func (c *Canvas) ScatterCover(cover *Cover, s Scatter) []image.Point {
-	return c.scatter(cover.Cells(), cover, s)
-}
-
-// ScatterBox marks pixels whose centers fall inside a box in units and returns the pixels it set. Test sees a shade of
-// 0.5, and a dash may run past the box's right edge.
-func (c *Canvas) ScatterBox(x0, y0, x1, y1 float64, s Scatter) []image.Point {
-	var cells []Cell
-	for _, p := range c.Scan(x0, y0, x1, y1) {
-		if x0 <= p.X && p.X < x1 && y0 <= p.Y && p.Y < y1 {
-			cells = append(cells, Cell{p.I, p.J, 0.5})
-		}
-	}
-	return c.scatter(cells, nil, s)
-}
-
-func (c *Canvas) scatter(cells []Cell, within *Cover, s Scatter) []image.Point {
-	run := max(1, s.Run)
-	var out []image.Point
-	for _, cell := range cells {
-		if Noise(cell.I, cell.J, s.Salt) >= s.Density || (s.Test != nil && !s.Test(cell.I, cell.J, cell.Shade)) {
-			continue
-		}
-		col := s.Colors[int(Noise(cell.I, cell.J, s.Salt+1)*float64(len(s.Colors)))]
-		for k := range run {
-			if within == nil || within.Has(cell.I+k, cell.J) {
-				c.Put(cell.I+k, cell.J, col)
-				out = append(out, image.Point{X: cell.I + k, Y: cell.J})
+// Shadow darkens the pixels already painted under an ellipse in units by a number of tones, fading out over its outer
+// third in clusters: what a pad casts on the trunk behind it, or a pot on its stand.
+func (c *Canvas) Shadow(x, y, rx, ry, tones float64, salt int) {
+	i0, j0, i1, j1 := c.window(x-rx, y-ry, x+rx, y+ry)
+	for j := j0; j < j1; j++ {
+		for i := i0; i < i1; i++ {
+			px, py := c.Center(i, j)
+			r := math.Hypot((px-x)/rx, (py-y)/ry)
+			if r < 0.67+0.33*Grain(float64(i)/clusterSize, float64(j)/clusterSize, salt) {
+				c.Dim(i, j, tones)
 			}
 		}
 	}
-	return out
+}
+
+// Cast darkens the unpainted pixels under an ellipse in units: the shadow a pot or a stand casts on whatever the tree
+// stands on, which shows only in a scene.
+func (c *Canvas) Cast(x, y, rx, ry float64) {
+	i0, j0, i1, j1 := c.window(x-rx, y-ry, x+rx, y+ry)
+	for j := j0; j < j1; j++ {
+		for i := i0; i < i1; i++ {
+			px, py := c.Center(i, j)
+			r := math.Hypot((px-x)/rx, (py-y)/ry)
+			if r < 1 && !c.Has(i, j) {
+				c.Glaze(i, j, 0x140c26, 0.6*math.Ceil(3*(1-r)+0.7*(Checker(i, j)-0.5))/3)
+			}
+		}
+	}
+}
+
+// Glow lays light of a color over an ellipse in units, strongest at its center, in bands with broken edges.
+func (c *Canvas) Glow(x, y, rx, ry float64, col Color, strength float64) {
+	const bands = 5
+	i0, j0, i1, j1 := c.window(x-rx, y-ry, x+rx, y+ry)
+	for j := j0; j < j1; j++ {
+		for i := i0; i < i1; i++ {
+			px, py := c.Center(i, j)
+			r := math.Hypot((px-x)/rx, (py-y)/ry)
+			band := math.Ceil((1-r)*bands + 0.6*(Checker(i, j)-0.5))
+			if r < 1 && band > 0 {
+				c.Glaze(i, j, col, strength*min(1, band/bands))
+			}
+		}
+	}
+}
+
+// Checker returns the threshold of pixel (i, j) in an ordered dither, a 4 by 4 Bayer matrix: from 0 up to 1. Skies and
+// glows blend their bands with it.
+func Checker(i, j int) float64 {
+	matrix := [16]float64{0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5}
+	return (matrix[(j&3)*4+(i&3)] + 0.5) / 16
 }

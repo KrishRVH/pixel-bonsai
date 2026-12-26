@@ -1,5 +1,5 @@
 // Package pane is the live bonsai: the selected variety's day or lifetime tree as large as the terminal holds it,
-// over a caption, redrawn as tokens are counted, with keys and clicks to switch variety and view.
+// over a caption, moving in the wind and growing as tokens are counted, with keys and clicks to switch variety and view.
 package pane
 
 import (
@@ -21,11 +21,15 @@ const (
 	subtext art.Color = 0xb2aa98
 )
 
-// A scene is what the pane shows: a variety's tree in a view, grown from a token count.
-type scene struct {
+// A showing is what the pane shows: a variety's tree in a view, grown from a token count.
+type showing struct {
 	Variety art.Variety
 	View    bonsai.View
 	Tokens  int64
+}
+
+func (s showing) growth() float64 {
+	return s.View.Growth(s.Tokens)
 }
 
 // A clickTarget is the span of the caption a click selects the next variety from: on line Line, columns X0 to X1.
@@ -38,21 +42,15 @@ func (t clickTarget) hit(x, y int) bool {
 	return y == t.Line && t.X0 <= x && x < t.X1
 }
 
-// layout lays out a scene in a pane width cells wide and height lines tall: the tree at the largest scale that fits,
-// centered over its caption, or the caption alone when the tree does not fit. It also returns the caption's variety
-// name as a click target.
-func layout(s scene, width, height int, mode ansi.Mode) ([]string, clickTarget) {
-	if height <= 0 || width <= 0 {
-		return nil, clickTarget{Line: -1}
-	}
-	g := s.View.Growth(s.Tokens)
+// caption returns the caption for line, width cells wide, with its variety name as a click target.
+func caption(s showing, width, line int, mode ansi.Mode) (string, clickTarget) {
 	name := s.Variety.Icon + " " + s.Variety.Name
 	var parts []part
 	for _, word := range []string{" tokens", ""} { // the word goes first when the caption is too wide
 		parts = []part{
 			{name, text},
 			{" · ", dim},
-			{art.StageAt(g).String(), subtext},
+			{art.StageAt(s.growth()).String(), subtext},
 			{" · " + amount(s.Tokens) + word + " · ", dim},
 			{string(s.View), gold},
 			{" ⇄", dim},
@@ -62,21 +60,7 @@ func layout(s scene, width, height int, mode ansi.Mode) ([]string, clickTarget) 
 		}
 	}
 	left := (width - min(width, span(parts))) / 2
-	target := clickTarget{Line: height - 1, X0: left, X1: min(width, left+cells(name))}
-	lines := make([]string, height)
-	lines[height-1] = row(parts, width, mode)
-	if scale := art.Fit(width, height); scale > 0 {
-		w, _ := art.Size(scale)
-		picture := ansi.HalfBlocks(s.Variety.Render(g, scale), mode)
-		pad := strings.Repeat(" ", (width-w)/2)
-		top := height - 1 - len(picture)
-		for k, line := range picture {
-			if top+k >= 0 {
-				lines[top+k] = pad + line
-			}
-		}
-	}
-	return lines, target
+	return row(parts, width, mode), clickTarget{Line: line, X0: left, X1: min(width, left+cells(name))}
 }
 
 // A part is a run of caption text in one color.

@@ -40,21 +40,36 @@ else: `mise exec -- <command>`. The config supplies the tools and versions.
 | `bonsai` | The varieties in switch order and the curves from tokens to age. |
 | `bonsai/<variety>` | One variety's drawing. |
 | `internal/usage` | Reading usage: one file per harness, the JSONL tailer, the SQLite reader, the event feed, and the ledgers. |
+| `internal/scene` | A tree in its place: its backdrop, the light of the hour, the lantern, and the glimmer of new growth. |
 | `internal/garden` | The saved state and the rules for handing tokens to varieties. |
-| `internal/pane` | The live view: layout, input, and the run loop. |
+| `internal/pane` | The live view: the caption, input, the run loop, and how the tree reacts to tokens. |
 | `internal/term` | The terminal on each system: raw input, size, and reads that time out. |
-| `internal/ansi` | Color modes and half-block output. |
+| `internal/ansi` | Color modes, half-block output, and the screen that writes only the cells that changed. |
 | `internal/state` | The state folder on each system, file locks, and atomic writes. |
 | `internal/sheet` | Contact sheets. |
 
 ## Drawing rules
 
-A tree is a pure function of its age and scale. The same inputs give the same pixels on every call, so a frame never
-flickers. Builds for different processors can differ in a rare edge pixel, because the Go compiler may fuse a multiply
-and an add on processors such as arm64.
+The bar for the art is the best hand-drawn pixel art in games. Metal Slug 3, Street Fighter III: 3rd Strike, Owlboy,
+Castlevania: Symphony of the Night, and The King of Fighters XIII weigh most. Take their craft: hue-shifted palettes,
+clustered pixels, layered scenery, and small living details. Leave their subject: the bonsai is calm, with no
+fighting-game language or effects.
 
-- Take texture from `art.Noise` with a salt, never from random state.
-- Never range over a map in drawing code; Go randomizes the order. Keep pixels in a slice or an `art.Cover`.
+A tree is a pure function of its age, scale, and moment, and a backdrop of its sky and size. The same inputs give the
+same pixels on every call, so a frame never flickers. Builds for different processors can differ in a rare edge pixel,
+because the Go compiler may fuse a multiply and an add on processors such as arm64.
+
+- Take texture from `art.Noise` with a salt, never from random state. Prefer `art.Grain` and `art.Plate`, which cluster:
+  a lone pixel of noise reads as dirt.
+- Paint with tones and a level, and darken with `Canvas.Dim`, so shadow stays on the hand-picked palette. Keep
+  `Canvas.Shine` for things that give their own light.
+- Light comes from the upper left, everywhere.
+- Build foliage from clumps, back to front, dark to light, with gaps that show wood or sky. Move a clump whole with
+  `Canvas.Sway`: a pixel that moves alone looks like static.
+- Everything that moves comes back to where it stood, with calm between gusts. In calm air a tree draws its still
+  picture, which the scene keeps from frame to frame; what moves without wind goes in the variety's `Air`.
+- Mute a backdrop with `Sky.Lit` by its distance, so the tree keeps the strongest contrast in the picture.
+- Never range over a map in drawing code; Go randomizes the order. Keep pixels in a slice.
 - Round with `math.RoundToEven`, as the kit does.
 - Key features to stages with `art.From`, `art.During`, `art.Since`, `art.Steps`, and `art.Lerp`, not raw ages.
 - A shape option left at zero takes the kit's default. Pass `art.NoJitter` for no dither.
@@ -64,16 +79,18 @@ and an add on processors such as arm64.
 
 1. Edit the variety's package under `bonsai/`.
 2. Look at the result: `mise run sheets <variety>` writes PNG contact sheets of every stage, the reference day and
-   lifetime trees, and three scales to `artifacts/sheets`.
+   lifetime trees, four scales, and the scenery from dawn to night to `artifacts/sheets`. To see it move, run
+   `go run . render --variety <variety> --growth 0.9 --scenery --scale 3 --zoom 3 --format gif`.
 3. Run `mise run test`. The conformance tests in `bonsai/bonsai_test.go` hold every variety to the same bar: each
    stage shows something new, pixels stay on the canvas and repeat exactly, a larger scale draws more detail, the tree
-   grows with age, varieties stay distinct, and each shows its signature color small.
+   grows with age, only wind moves it, varieties stay distinct, and each shows its signature color small.
 4. Run `mise run docs:images` to redraw the README's pictures.
 
 ## Add a variety
 
 1. Create `bonsai/<name>/`, with a `Variety()` that returns an `art.Variety`: a slug ID, a display name, an icon, the
-   signature colors, and the draw function. Start from the variety closest to the new one.
+   signature colors, and the functions that draw the tree, the air around it, and its backdrop. Start from the variety
+   closest to the new one.
 2. Add it to `bonsai.Varieties()` at its place in the switch order.
 3. Run the conformance tests and look at the sheets.
 4. Add it to the `docs:images` task, the row of trees in `README.md`, and the `--variety` row in

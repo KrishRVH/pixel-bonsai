@@ -45,7 +45,7 @@ func TestItWritesLabeledPNGsAndANSIFramesForAVariety(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if want := []string{"day-100M.png", "frames.txt", "life-13B.png", "scales.png", "stages.png"}; !slices.Equal(names, want) {
+	if want := []string{"day-100M.png", "frames.txt", "hours.png", "life-13B.png", "scales.png", "stages.png"}; !slices.Equal(names, want) {
 		t.Fatalf("files = %v, want %v", names, want)
 	}
 	stages := decode(t, filepath.Join(folder, "stages.png"))
@@ -77,8 +77,8 @@ func checkFrames(t *testing.T, path string) {
 			t.Errorf("frames.txt lacks %v", art.Stage(k))
 		}
 	}
-	if n := strings.Count(text, "== black-pine "); n != art.Stages+2+3 {
-		t.Errorf("frames.txt holds %d frames, want %d", n, art.Stages+5)
+	if n := strings.Count(text, "== black-pine "); n != art.Stages+2+4 {
+		t.Errorf("frames.txt holds %d frames, want %d", n, art.Stages+6)
 	}
 	for _, s := range []string{"13b at 0.6", "\x1b[38;2;", "▀"} {
 		if !strings.Contains(text, s) {
