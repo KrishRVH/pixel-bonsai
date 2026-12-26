@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 	"time"
 
@@ -254,35 +255,20 @@ func (p *pane) counted(c Count) error {
 	})
 }
 
+// handle does what the inputs ask, in one update of the garden. It switches from what the pane shows, and leaves the
+// rest as the garden has it, since another pane may have set it.
 func (p *pane) handle(inputs []input) (quit bool, err error) {
 	a := act(inputs, p.target)
-	if a.Quit {
-		return true, nil
+	if a.Quit || a == (action{}) {
+		return a.Quit, nil
 	}
-	if a.Step != 0 {
-		ids := bonsai.IDs()
-		next := ids[mod(indexOf(ids, p.garden.Variety)+a.Step, len(ids))]
-		if err := p.update(func(g *garden.Garden) bool { return g.Choose(next) }); err != nil {
-			return false, err
+	shown, ids := p.garden, bonsai.IDs()
+	next := ids[mod(slices.Index(ids, shown.Variety)+a.Step, len(ids))]
+	return false, p.update(func(g *garden.Garden) bool {
+		changed := a.Step != 0 && g.Choose(next)
+		if a.Flip {
+			changed = g.SetView(shown.View.Next()) || changed
 		}
-	}
-	if a.Flip {
-		view := p.garden.View.Next()
-		if err := p.update(func(g *garden.Garden) bool { return g.SetView(view) }); err != nil {
-			return false, err
-		}
-	}
-	if a.Scenery || a.Motion {
-		return false, p.dress(a)
-	}
-	return false, nil
-}
-
-// dress switches the scenery or the motion from what the pane shows, and leaves the other as the garden has it, since
-// another pane may have set it.
-func (p *pane) dress(a action) error {
-	shown := p.garden
-	return p.update(func(g *garden.Garden) bool {
 		bare, still := g.Bare, g.Still
 		if a.Scenery {
 			bare = !shown.Bare
@@ -290,17 +276,8 @@ func (p *pane) dress(a action) error {
 		if a.Motion {
 			still = !shown.Still
 		}
-		return g.Dress(bare, still)
+		return g.Dress(bare, still) || changed
 	})
-}
-
-func indexOf(ids []string, id string) int {
-	for k, v := range ids {
-		if v == id {
-			return k
-		}
-	}
-	return 0
 }
 
 // mod returns a modulo b in [0, b).

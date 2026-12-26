@@ -272,3 +272,22 @@ func TestSAndMLeaveWhatAnotherPaneSet(t *testing.T) {
 		t.Errorf("saved garden = %+v, %v: want it bare and moving", g, err)
 	}
 }
+
+func TestKeysReadTogetherSwitchFromWhatThePaneShows(t *testing.T) {
+	t.Parallel()
+	store := garden.Open(t.TempDir())
+	a, _ := still(t, store)
+	b, _ := still(t, store)
+	var d decoder
+	for _, press := range []struct {
+		p    *pane
+		keys string
+	}{{b, " s"}, {a, "v s"}} { // a still shows today's sakura in its scenery
+		if _, err := press.p.handle(d.decode([]byte(press.keys))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if g, err := store.Load(); err != nil || g.Variety != "maple" || g.View != "lifetime" || !g.Bare {
+		t.Errorf("saved garden = %+v, %v: want the lifetime maple alone", g, err)
+	}
+}
