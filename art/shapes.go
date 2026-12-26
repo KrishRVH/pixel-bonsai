@@ -25,13 +25,17 @@ func orDefault(v, def float64) float64 {
 	return v
 }
 
-// clusterSize is how many pixels across the clusters are that a jittered edge between tones breaks into.
-const clusterSize = 2.3
+// Cluster returns smooth fixed noise in [0, 1) at pixel (i, j), in the clusters of a few pixels that a drawn edge
+// breaks into, whatever the scale.
+func Cluster(i, j, salt int) float64 {
+	const size = 2.3 // pixels across
+	return Grain(float64(i)/size, float64(j)/size, salt)
+}
 
 // Level returns the level of tones for a shade at pixel (i, j), moved by up to jitter/2 of the whole run of tones
 // either way, so the edge between two tones breaks into clusters as a drawn one does.
 func Level(tones Tones, shade, jitter float64, i, j, salt int) float64 {
-	n := 0.75*Grain(float64(i)/clusterSize, float64(j)/clusterSize, salt) + 0.25*Noise(i, j, salt)
+	n := 0.75*Cluster(i, j, salt) + 0.25*Noise(i, j, salt)
 	return tones.Level(shade + (n-0.5)*jitter)
 }
 
@@ -227,8 +231,7 @@ type Turned struct {
 	X, Y0, Y1 float64
 	Half      func(v float64) float64 // half the width in units at each share of the height, from 0 at the top
 	Tones     Tones
-	Jitter    float64 // clusters between tones; 0 takes 0.08, NoJitter none
-	Salt      int
+	Jitter    float64                           // clusters between tones; 0 takes 0.08, NoJitter none
 	Glaze     func(u, v, shade float64) float64 // when set, tones added at u across, -1 to 1, and v down, 0 to 1
 }
 
@@ -249,7 +252,7 @@ func (c *Canvas) Turned(t Turned) {
 			continue
 		}
 		shade := Lit(u*0.96, 0.25*(2*v-1))
-		level := Level(t.Tones, shade, jitter, s.I, s.J, t.Salt)
+		level := Level(t.Tones, shade, jitter, s.I, s.J, 0)
 		if t.Glaze != nil {
 			level += t.Glaze(u, v, shade)
 		}
@@ -300,7 +303,6 @@ type Polygon struct {
 	Points []Point
 	Tones  Tones
 	Jitter float64 // clusters between tones; 0 takes 0.12, NoJitter none
-	Salt   int
 }
 
 // Polygon paints a polygon.
@@ -314,7 +316,7 @@ func (c *Canvas) Polygon(p Polygon) {
 			continue
 		}
 		shade := slant((s.X-cx)/hw, (s.Y-cy)/hh)
-		c.Put(s.I, s.J, p.Tones, max(0, Level(p.Tones, shade, jitter, s.I, s.J, p.Salt)))
+		c.Put(s.I, s.J, p.Tones, max(0, Level(p.Tones, shade, jitter, s.I, s.J, 0)))
 	}
 }
 
@@ -373,7 +375,7 @@ func (c *Canvas) Shadow(x, y, rx, ry, tones float64, salt int) {
 		for i := i0; i < i1; i++ {
 			px, py := c.Center(i, j)
 			r := math.Hypot((px-x)/rx, (py-y)/ry)
-			if r < 0.67+0.33*Grain(float64(i)/clusterSize, float64(j)/clusterSize, salt) {
+			if r < 0.67+0.33*Cluster(i, j, salt) {
 				c.Dim(i, j, tones)
 			}
 		}

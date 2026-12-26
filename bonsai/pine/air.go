@@ -33,8 +33,8 @@ func overlay(c *art.Canvas, i, j int, col art.Color, strength float64) {
 
 // A wink is a point of light that opens and closes once a cycle, somewhere else each time.
 type wink struct {
-	k, round int
-	share    float64 // how far open it is, 0 to 1
+	round int
+	share float64 // how far open it is, 0 to 1
 }
 
 // winkAt returns the kth of a set of winks, each open for a little of its cycle, period seconds long or so.
@@ -43,9 +43,9 @@ func winkAt(k int, t, period, open float64, salt int) wink {
 	at := t/cycle + art.Noise(k, 2, salt)
 	in := (at - math.Floor(at)) * cycle / open
 	if in > 1 {
-		return wink{k: k}
+		return wink{}
 	}
-	return wink{k, int(math.Floor(at)), math.Sin(math.Pi * in)}
+	return wink{int(math.Floor(at)), math.Sin(math.Pi * in)}
 }
 
 // glints paints the water flashing here and there, most of all under the sun or the moon.

@@ -41,17 +41,12 @@ type Day struct {
 
 // New returns an empty garden with the default variety selected.
 func New() Garden {
-	return Garden{
-		Schema:  schema,
-		Variety: bonsai.Default().ID,
-		View:    bonsai.Today,
-		Grown:   map[string]int64{},
-		Day:     Day{Grown: map[string]int64{}},
-		History: map[string]map[string]int64{},
-	}
+	var g Garden
+	g.normalize()
+	return g
 }
 
-// normalize repairs what a hand-edited file may lack: maps, a known variety, and a known view.
+// normalize fills in what a new garden or a hand-edited file lacks: maps, a known variety, and a known view.
 func (g *Garden) normalize() {
 	if g.Grown == nil {
 		g.Grown = map[string]int64{}

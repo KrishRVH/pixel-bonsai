@@ -64,10 +64,6 @@ func (t *Term) Size() (width, height int, err error) {
 
 // Read reads input, waiting at most timeout for it to arrive. It returns 0 bytes and no error when none did.
 func (t *Term) Read(buf []byte, timeout time.Duration) (int, error) {
-	if t.saved == nil {
-		time.Sleep(timeout)
-		return 0, nil
-	}
 	return readInput(t.in, buf, timeout)
 }
 

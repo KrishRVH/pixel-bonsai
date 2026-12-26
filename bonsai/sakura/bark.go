@@ -77,7 +77,7 @@ func timber(c *art.Canvas, s stick, k skin, salt int) []art.StrokeCell {
 			c.Put(q.I, q.J, bounce, 2.2*(math.Abs(q.Across)-0.8)/0.2*q.Shade)
 			continue
 		}
-		level := 0.88*top*round + 0.5*(art.Grain(float64(q.I)/2.3, float64(q.J)/2.3, salt)-0.5)
+		level := 0.88*top*round + 0.5*(art.Cluster(q.I, q.J, salt)-0.5)
 		if px > 2 {
 			level += k.wear(q, min(1, 0.4+0.12*c.Scale()), salt)
 		}

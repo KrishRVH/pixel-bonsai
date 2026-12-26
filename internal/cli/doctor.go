@@ -42,7 +42,7 @@ type sourceReport struct {
 func (a App) doctor(ctx context.Context, args []string) error {
 	fs := a.flags("doctor", "pixel-bonsai doctor [--json]")
 	asJSON := fs.Bool("json", false, "print the report as JSON")
-	if err := parseNone(fs, args); err != nil {
+	if err := a.parseNone(fs, args); err != nil {
 		return err
 	}
 	env, err := a.usageEnv()

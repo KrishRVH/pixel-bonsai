@@ -87,7 +87,6 @@ func (l *Ledger) add(e event) {
 	c, seen := l.calls[key]
 	if !seen {
 		c.quarter = floorDiv(e.Time.Unix(), quarter)
-		l.stats.Events++
 	}
 	if e.Tokens <= c.tokens {
 		return
@@ -128,7 +127,9 @@ func (l *Ledger) Days() map[string]int64 {
 
 // Stats returns what the ledger has read, and the error of its last update.
 func (l *Ledger) Stats() (Stats, error) {
-	return l.stats, l.err
+	stats := l.stats
+	stats.Events = len(l.calls)
+	return stats, l.err
 }
 
 // Usage is every source's ledger.
@@ -144,11 +145,11 @@ func New(env Env) *Usage {
 		newLedger("copilot", newTailer(env, copilotFiles, []byte(`"session.usage_record"`), copilotParser)),
 		newLedger("antigravity", newTailer(env, antigravityFiles, []byte(`"step_index"`), antigravityParser)),
 		newLedger("pi", newTailer(env, piFiles, []byte(`"usage"`), piParser)),
-		newLedger("opencode", newOpenCode(env, openCodeFiles)),
-		newLedger("kilo", newOpenCode(env, kiloFiles)),
+		newLedger("opencode", newTableReader(env, openCodeFiles, openCodeTables...)),
+		newLedger("kilo", newTableReader(env, kiloFiles, openCodeTables...)),
 		newLedger("qwen", newTailer(env, qwenFiles, []byte(`"totalTokens"`), qwenParser)),
 		newLedger("kimi", newTailer(env, kimiFiles, []byte(`"usage.record"`), kimiParser)),
-		newLedger("goose", newGoose(env)),
+		newLedger("goose", newTableReader(env, gooseFiles, gooseTable)),
 		newLedger("events", newTailer(env, feedFiles, nil, feedParser)),
 	}}
 }

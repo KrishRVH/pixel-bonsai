@@ -40,32 +40,19 @@ func feedFiles(env Env) []string {
 	return unique(out)
 }
 
-// feedLine is a line of the feed as read, with tokens a pointer so that a line without them is malformed rather
-// than zero.
-type feedLine struct {
-	Source    string `json:"source"`
-	ID        string `json:"id"`
-	Timestamp string `json:"timestamp"`
-	Tokens    *int64 `json:"tokens"`
-}
-
 // feedParser reads feed events. Unlike a harness's log, every line of the feed is an event, so a line that breaks
 // the format is malformed. IDs are scoped to their source, so two harnesses may use the same ID.
 func feedParser(string) lineParser {
-	return func(line []byte) (event, bool, error) {
-		var l feedLine
-		if err := json.Unmarshal(line, &l); err != nil {
-			return event{}, false, err
+	return func(line []byte) (event, error) {
+		e := FeedEvent{Tokens: -1} // a line without tokens keeps this, and is malformed
+		if err := json.Unmarshal(line, &e); err != nil {
+			return event{}, err
 		}
-		if l.Tokens == nil {
-			return event{}, false, fmt.Errorf("%w: tokens is missing", ErrInvalidEvent)
-		}
-		e := FeedEvent{Source: l.Source, ID: l.ID, Timestamp: l.Timestamp, Tokens: *l.Tokens}
 		when, err := e.check()
 		if err != nil {
-			return event{}, false, err
+			return event{}, err
 		}
-		return event{key(e.Source, e.ID), when, e.Tokens}, true, nil
+		return event{key(e.Source, e.ID), when, e.Tokens}, nil
 	}
 }
 

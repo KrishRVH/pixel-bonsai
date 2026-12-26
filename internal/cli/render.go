@@ -9,7 +9,6 @@ import (
 	"image/color"
 	"image/png"
 	"io"
-	"strconv"
 	"strings"
 
 	"github.com/KrishRVH/pixel-bonsai/art"
@@ -68,7 +67,7 @@ func (a App) render(args []string) error {
 	fs := a.flags("render", "pixel-bonsai render --growth G [--variety ID] [--scale S] [--scenery] [--format ansi|json|png|gif]")
 	var p picture
 	p.flags(fs)
-	if err := parseNone(fs, args); err != nil {
+	if err := a.parseNone(fs, args); err != nil {
 		return err
 	}
 	v, ok := bonsai.Lookup(p.variety)
@@ -84,14 +83,18 @@ func (a App) render(args []string) error {
 	}
 	write, ok := map[string]func(io.Writer) error{
 		"ansi": func(w io.Writer) error {
-			_, err := fmt.Fprintln(w, strings.Join(ansi.HalfBlocks(p.frame(v, p.at), mode), "\n"))
+			_, err := fmt.Fprintln(w, strings.Join(ansi.HalfBlocks(p.frame(v), mode), "\n"))
 			return err
 		},
 		"json": func(w io.Writer) error {
-			f := p.frame(v, p.at)
-			return json.NewEncoder(w).Encode(frameJSON{f.Width(), f.Height(), v.ID, art.StageAt(p.growth).String(), pixelsJSON(f.Pixels())})
+			f := p.frame(v)
+			pixels := make([][3]any, 0, f.Len())
+			for _, px := range f.Pixels() {
+				pixels = append(pixels, [3]any{px.X, px.Y, px.Color.Hex()})
+			}
+			return json.NewEncoder(w).Encode(frameJSON{f.Width(), f.Height(), v.ID, art.StageAt(p.growth).String(), pixels})
 		},
-		"png": func(w io.Writer) error { return png.Encode(w, zoomed{p.frame(v, p.at), p.zoom}) },
+		"png": func(w io.Writer) error { return png.Encode(w, zoomed{p.frame(v), p.zoom}) },
 		"gif": func(w io.Writer) error { return p.animate(w, v) },
 	}[p.format]
 	if !ok {
@@ -103,9 +106,9 @@ func (a App) render(args []string) error {
 	return nil
 }
 
-// frame draws the picture at a moment.
-func (p *picture) frame(v art.Variety, at float64) *art.Frame {
-	return p.draw(new(scene.Painter), v, at)
+// frame draws the picture at p.at.
+func (p *picture) frame(v art.Variety) *art.Frame {
+	return p.draw(new(scene.Painter), v, p.at)
 }
 
 func (p *picture) draw(painter *scene.Painter, v art.Variety, at float64) *art.Frame {
@@ -120,32 +123,11 @@ func (p *picture) draw(painter *scene.Painter, v art.Variety, at float64) *art.F
 // frameJSON is render's JSON output: the canvas size, the variety and stage, and the set pixels as [x, y, "rrggbb"]
 // in row-major order from the top left.
 type frameJSON struct {
-	Width   int        `json:"width"`
-	Height  int        `json:"height"`
-	Variety string     `json:"variety"`
-	Stage   string     `json:"stage"`
-	Pixels  pixelsJSON `json:"pixels"`
-}
-
-type pixelsJSON []art.Pixel
-
-// MarshalJSON implements [json.Marshaler], writing each pixel as a compact array.
-func (ps pixelsJSON) MarshalJSON() ([]byte, error) {
-	out := make([]byte, 0, len(ps)*18+2)
-	out = append(out, '[')
-	for k, p := range ps {
-		if k > 0 {
-			out = append(out, ',')
-		}
-		out = append(out, '[')
-		out = strconv.AppendInt(out, int64(p.X), 10)
-		out = append(out, ',')
-		out = strconv.AppendInt(out, int64(p.Y), 10)
-		out = append(out, ",\""...)
-		out = append(out, p.Color.Hex()...)
-		out = append(out, "\"]"...)
-	}
-	return append(out, ']'), nil
+	Width   int      `json:"width"`
+	Height  int      `json:"height"`
+	Variety string   `json:"variety"`
+	Stage   string   `json:"stage"`
+	Pixels  [][3]any `json:"pixels"`
 }
 
 // zoomed shows a frame with each pixel zoom pixels square.

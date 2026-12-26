@@ -90,10 +90,7 @@ func (l lamp) disc(c *art.Canvas) {
 func banks(c *art.Canvas, sky art.Sky) {
 	x0, _, x1, _ := c.Bounds()
 	drift := sky.Drift * 0.05
-	faint := make(art.Tones, len(sky.Cloud))
-	for k, tone := range sky.Cloud {
-		faint[k] = art.Mix(tone, art.Mix(sky.Low, sky.High, 0.25), 0.45)
-	}
+	faint := sky.Cloud.Toward(art.Mix(sky.Low, sky.High, 0.25), 0.45)
 	const apart = 31.0
 	first := int(math.Floor((x0 - drift - 20) / apart))
 	last := int(math.Ceil((x1 - drift + 20) / apart))

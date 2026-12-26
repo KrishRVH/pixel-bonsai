@@ -12,12 +12,12 @@ import (
 )
 
 // enableEscapes turns on escape-code processing for the console, which Windows 10 and later support, and returns a
-// function that restores the console's mode. Output that is not a console needs nothing.
+// function that restores the console's mode.
 func enableEscapes(out *os.File) (func() error, error) {
 	h := windows.Handle(out.Fd())
 	var mode uint32
 	if err := windows.GetConsoleMode(h, &mode); err != nil {
-		return func() error { return nil }, nil //nolint:nilerr // Not a console: a pipe or a terminal emulator's pty.
+		return nil, err
 	}
 	if err := windows.SetConsoleMode(h, mode|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING|windows.ENABLE_PROCESSED_OUTPUT); err != nil {
 		return nil, err

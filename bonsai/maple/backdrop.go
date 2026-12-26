@@ -182,22 +182,14 @@ func pagoda(c *art.Canvas, sky art.Sky, x float64) {
 
 // windows returns the tones of papered walls: plaster by day, lamplight after dark.
 func windows(sky art.Sky) art.Tones {
-	wall := sky.Lit(plaster, 0.3)
-	lit := art.Tones{0x7a3428, 0xe08a3e, 0xffc766}
-	for k := range wall {
-		wall[k] = art.Mix(wall[k], lit[k], art.Smooth(sky.Dark*1.4))
-	}
-	return wall
+	return sky.Lit(plaster, 0.3).Blend(art.Tones{0x7a3428, 0xe08a3e, 0xffc766}, art.Smooth(sky.Dark*1.4))
 }
 
 // lanterns paints paper lanterns on a cord that sags between poles along the far edge of the deck. They light up
 // after dark.
 func lanterns(c *art.Canvas, sky art.Sky, x0, x1 float64) {
 	const span, first = 54.0, -3.0
-	paper := sky.Lit(art.Tones{0xa8505a, 0xd98a78, 0xf4d2b0}, 0.3)
-	for k, lit := range (art.Tones{0xd4482c, 0xff9a40, 0xffe9a0}) {
-		paper[k] = art.Mix(paper[k], lit, art.Smooth(sky.Dark*1.6))
-	}
+	paper := sky.Lit(art.Tones{0xa8505a, 0xd98a78, 0xf4d2b0}, 0.3).Blend(art.Tones{0xd4482c, 0xff9a40, 0xffe9a0}, art.Smooth(sky.Dark*1.6))
 	wood := sky.Lit(deck, 0.12)
 	cord := func(x float64) float64 {
 		f := (x - first) / span

@@ -100,30 +100,26 @@ func (a App) warn(format string, args ...any) {
 	_, _ = fmt.Fprintf(a.Stderr, format, args...)
 }
 
-// flags returns a flag set whose Usage prints the command's help. Parsing prints nothing itself: parse prints the
-// help on -h, and a mistake comes back as a usage error.
+// flags returns a flag set whose Usage prints the command's help. The flag package calls it on every mistake too, so
+// its output goes nowhere until parse meets -h.
 func (a App) flags(name, synopsis string) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {
-		a.warn("Usage: %s\n\nFlags:\n", synopsis)
-		fs.SetOutput(a.Stderr)
+		_, _ = fmt.Fprintf(fs.Output(), "Usage: %s\n\nFlags:\n", synopsis)
 		fs.PrintDefaults()
-		fs.SetOutput(io.Discard)
 	}
 	return fs
 }
 
 // parse parses flags that may come before, between, or after the positional arguments, and returns those.
-func parse(fs *flag.FlagSet, args []string) ([]string, error) {
-	help := fs.Usage
-	fs.Usage = func() {} // the flag package calls it on every error; only -h shows the help
-	defer func() { fs.Usage = help }()
+func (a App) parse(fs *flag.FlagSet, args []string) ([]string, error) {
 	var positional []string
 	for {
 		if err := fs.Parse(args); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
-				help()
+				fs.SetOutput(a.Stderr)
+				fs.Usage()
 				return nil, err
 			}
 			return nil, usageError{err}
@@ -137,8 +133,8 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 }
 
 // parseNone parses the flags of a command that takes no positional arguments.
-func parseNone(fs *flag.FlagSet, args []string) error {
-	positional, err := parse(fs, args)
+func (a App) parseNone(fs *flag.FlagSet, args []string) error {
+	positional, err := a.parse(fs, args)
 	if err == nil && len(positional) > 0 {
 		return usageError{fmt.Errorf("%s takes no arguments, but got %q", fs.Name(), positional)}
 	}

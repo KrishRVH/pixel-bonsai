@@ -26,7 +26,7 @@ func seedling(c *art.Canvas, g float64) {
 			}
 			return 0
 		}})
-		soilLip(c, 21, 27.4, 5)
+		soilLip(c, 21, 27.4)
 		return
 	}
 	tall := art.Lerp(g, []art.Step{
@@ -35,18 +35,16 @@ func seedling(c *art.Canvas, g float64) {
 	stem := art.Spline([]art.Point{
 		{X: 24.3, Y: soilY - 0.3}, {X: 24.5, Y: soilY - 0.35*tall}, {X: 23.9, Y: soilY - 0.7*tall}, {X: 24.2, Y: soilY - tall},
 	}, 8)
-	if art.From(g, art.Whip) {
-		staked(c, tall)
-	}
 	tones := shoot
 	if art.From(g, art.Whip) {
+		staked(c, tall)
 		tones = bark[1:]
 	}
 	c.Stroke(art.Stroke{Path: stem, Width: art.Taper(0.5+0.04*tall, 0.35), Tones: tones, Salt: 2})
 	if art.From(g, art.Whip) {
 		ties(c, stem)
 	}
-	soilLip(c, 22.4, 26.4, 5)
+	soilLip(c, 22.4, 26.4)
 	seedLeaves(c, g, stem)
 	stemLeaves(c, g, stem, tall)
 }

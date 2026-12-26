@@ -159,7 +159,7 @@ func (r rind) paint(c *art.Canvas, path art.Path, width func(f float64) float64)
 func (r rind) level(h *hide, k int) float64 {
 	q := h.cells[k]
 	light := art.Clamp((q.Shade - 0.24) / 0.68)
-	level := 5.5*light*math.Sqrt(light) + 0.5*(art.Grain(float64(q.I)/2.3, float64(q.J)/2.3, r.salt)-0.5)
+	level := 5.5*light*math.Sqrt(light) + 0.5*(art.Cluster(q.I, q.J, r.salt)-0.5)
 	if h.split[k] > 0 {
 		return min(level-2.6*r.crack*h.split[k], 5-3.6*r.crack*h.split[k])
 	}

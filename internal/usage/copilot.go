@@ -1,7 +1,6 @@
 package usage
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"strconv"
 )
@@ -32,13 +31,9 @@ type copilotLine struct {
 // key is the session that first recorded the call and the call's place in it, or the event's id for a record without
 // them.
 func copilotParser(string) lineParser {
-	return func(line []byte) (event, bool, error) {
-		var l copilotLine
-		if err := json.Unmarshal(line, &l); err != nil {
-			return event{}, false, err
-		}
+	return decoded(func(l *copilotLine) event {
 		if l.Type != "session.usage_record" || l.Data == nil || l.Data.Usage == nil {
-			return event{}, false, nil
+			return event{}
 		}
 		u := l.Data.Usage
 		var id string
@@ -48,8 +43,8 @@ func copilotParser(string) lineParser {
 		case l.ID != "":
 			id = key("event", l.ID)
 		default:
-			return event{}, false, nil
+			return event{}
 		}
-		return event{id, l.Timestamp.Time, sum(u.Input, u.Output)}, true, nil
-	}
+		return event{id, l.Timestamp.Time, sum(u.Input, u.Output)}
+	})
 }

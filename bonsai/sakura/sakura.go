@@ -24,7 +24,7 @@ func Variety() art.Variety {
 // draw paints the sakura and its pot at age g.
 func draw(c *art.Canvas, g float64) {
 	if !art.From(g, art.YoungTree) {
-		nurseryPot(c, g)
+		nurseryPot(c)
 		seedling(c, g)
 		return
 	}
@@ -36,7 +36,7 @@ func draw(c *art.Canvas, g float64) {
 		bonsaiPot(c, g)
 		garden(c, g)
 	} else {
-		nurseryPot(c, g)
+		nurseryPot(c)
 	}
 	t.paintAge(c, trunk)
 	t.paintCrown(c)

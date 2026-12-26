@@ -27,10 +27,10 @@ type View struct {
 	Scale   float64 // the tree's scale; 0 takes the largest that fits the picture
 }
 
-// Same reports whether two views of one variety are the same picture.
+// Same reports whether two views are the same picture.
 func (v View) Same(o View) bool {
-	return v.Growth == o.Growth && v.Moment == o.Moment && v.Hour == o.Hour && v.Scenery == o.Scenery && v.Glimmer == o.Glimmer &&
-		v.Scale == o.Scale
+	return v.Variety.ID == o.Variety.ID && v.Growth == o.Growth && v.Moment == o.Moment && v.Hour == o.Hour && v.Scenery == o.Scenery &&
+		v.Glimmer == o.Glimmer && v.Scale == o.Scale
 }
 
 // Hour returns the time of day that lights a scene, 0 to 24, in the steps the light moves in.
@@ -112,7 +112,7 @@ func (p *Painter) Draw(v View, w, h int) *art.Frame {
 			p.key, p.base = key, paint(v.Variety, art.NewScene(w, h, ox, oy, scale), sky)
 		}
 	}
-	c := p.standing(v, still{v.Variety.ID, v.Growth, w, h, scale, v.Scenery}, art.NewScene(w, h, ox, oy, scale).At(v.Moment))
+	c := p.standing(v, still{v.Variety.ID, v.Growth, w, h, scale, v.Scenery}, ox, oy)
 	v.Variety.Air(c, v.Growth, sky)
 	glimmer(c, v.Glimmer)
 	if !v.Scenery {
@@ -121,14 +121,16 @@ func (p *Painter) Draw(v View, w, h int) *art.Frame {
 	return c.Develop(p.base, light(c, sky))
 }
 
-// standing returns the empty canvas c with the view's tree drawn on it, or a copy of the kept tree in calm air.
-func (p *Painter) standing(v View, key still, c *art.Canvas) *art.Canvas {
-	if !v.Moment.Calm() {
+// standing returns a canvas with the view's tree drawn on it, its own canvas at pixel (ox, oy), or a copy of the kept
+// tree in calm air.
+func (p *Painter) standing(v View, key still, ox, oy int) *art.Canvas {
+	calm := v.Moment.Calm()
+	if !calm || p.tree == nil || p.treeKey != key {
+		c := art.NewScene(key.w, key.h, ox, oy, key.scale).At(v.Moment)
 		v.Variety.Draw(c, v.Growth)
-		return c
-	}
-	if p.tree == nil || p.treeKey != key {
-		v.Variety.Draw(c, v.Growth)
+		if !calm {
+			return c
+		}
 		p.treeKey, p.tree = key, c
 	}
 	return p.tree.Clone().At(v.Moment)

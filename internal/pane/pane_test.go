@@ -104,9 +104,9 @@ func TestInputDecodesKeysArrowsAndMouseReportsAcrossReads(t *testing.T) {
 		{[]string{"\x1b[C\x1b[D\x1bOC\x1bOD"}, []input{{Kind: keyRight}, {Kind: keyLeft}, {Kind: keyRight}, {Kind: keyLeft}}},
 		{[]string{"\x1b[A\x1b[B\t"}, []input{{Kind: keyUp}, {Kind: keyDown}, {Kind: keyChar, Char: '\t'}}},
 		{[]string{"\x1b[<0;5;20M\x1b[<0;5;20m"}, []input{{Kind: mouseClick, X: 4, Y: 19}}},
-		{[]string{"\x1b[<64;1;1M\x1b[<65;1;1M\x1b[<35;3;3M"}, []input{{Kind: mouseWheel}, {Kind: mouseWheel}}},
-		{[]string{"\x1b[<2;3;4M\x1b[<16;1;1M"}, []input{{Kind: mouseClick, X: 2, Y: 3}, {Kind: mouseClick}}},     // right, Ctrl+left
-		{[]string{"\x1b[M Qa\x1b[M#Qa\x1b[M`!!"}, []input{{Kind: mouseClick, X: 48, Y: 64}, {Kind: mouseWheel}}}, // X10: press, release, wheel
+		{[]string{"\x1b[<64;1;1M\x1b[<65;1;1M\x1b[<35;3;3M"}, nil},
+		{[]string{"\x1b[<2;3;4M\x1b[<16;1;1M"}, []input{{Kind: mouseClick, X: 2, Y: 3}, {Kind: mouseClick}}}, // right, Ctrl+left
+		{[]string{"\x1b[M Qa\x1b[M#Qa\x1b[M`!!"}, []input{{Kind: mouseClick, X: 48, Y: 64}}},                 // X10: press, release, wheel
 		{[]string{"\x1b[I\x1b[O\x1b[1;5C\x1b[15~\x1b[<-1;5;20M"}, nil},
 		{[]string{"\x1bOQ\x1bOP\x1b[[A"}, nil}, // F2 and F1 on the Windows console, and F1 on the Linux console
 		{[]string{"\x1b"}, []input{{Kind: keyEscape}}},
@@ -116,7 +116,7 @@ func TestInputDecodesKeysArrowsAndMouseReportsAcrossReads(t *testing.T) {
 		{[]string{"\x1b", "OD"}, []input{{Kind: keyLeft}}},
 		{[]string{"\x1b[<0;5", ";20M"}, []input{{Kind: mouseClick, X: 4, Y: 19}}},
 		{[]string{"\x1b[M ", "Qa"}, []input{{Kind: mouseClick, X: 48, Y: 64}}},
-		{[]string{"\r\n"}, []input{{Kind: keyEnter}, {Kind: keyEnter}}},
+		{[]string{"\r\n"}, []input{{Kind: keyChar, Char: '\r'}, {Kind: keyChar, Char: '\n'}}},
 		{[]string{"é q"}, []input{{Kind: keyChar, Char: ' '}, {Kind: keyChar, Char: 'q'}}},
 	} {
 		var d decoder
@@ -185,7 +185,7 @@ func TestSAndMSwitchTheSceneryAndTheMotionAlone(t *testing.T) {
 	}
 }
 
-func TestAnyOtherClickOrKeySwitchesTheViewAndTheWheelNothing(t *testing.T) {
+func TestAnyOtherClickOrKeySwitchesTheView(t *testing.T) {
 	t.Parallel()
 	for _, in := range []input{
 		{Kind: mouseClick, X: 3, Y: 4},
@@ -195,15 +195,12 @@ func TestAnyOtherClickOrKeySwitchesTheViewAndTheWheelNothing(t *testing.T) {
 		{Kind: keyChar, Char: 'x'},
 		{Kind: keyUp},
 		{Kind: keyDown},
-		{Kind: keyEnter},
+		{Kind: keyChar, Char: '\r'},
 		{Kind: keyEscape},
 	} {
 		if a := act([]input{in}, target); !a.Flip || a.Step != 0 || a.Quit {
 			t.Errorf("act(%v) = %+v, want a flip", in, a)
 		}
-	}
-	if a := act([]input{{Kind: mouseWheel}}, target); a != (action{}) {
-		t.Errorf("the wheel acts: %+v", a)
 	}
 	if a := act([]input{{Kind: keyChar, Char: ' '}, {Kind: keyChar, Char: ' '}}, target); a.Flip {
 		t.Error("two flips do not cancel")

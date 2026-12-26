@@ -8,7 +8,7 @@ import "github.com/KrishRVH/pixel-bonsai/art"
 func Variety() art.Variety {
 	return art.Variety{
 		ID: "maple", Name: "maple", Icon: "🍁",
-		Signature: art.Tones{scarlet[3], scarlet[4], scarlet[5], scarlet[6]},
+		Signature: scarlet[3:],
 		Draw:      draw, Air: air, Backdrop: backdrop,
 	}
 }

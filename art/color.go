@@ -62,6 +62,15 @@ func (t Tones) Level(s float64) float64 {
 	return s*float64(len(t)) - 0.5
 }
 
+// Blend returns the tones a fraction amount of the way to another run of as many, as paper takes on lamplight.
+func (t Tones) Blend(to Tones, amount float64) Tones {
+	out := make(Tones, len(t))
+	for k, tone := range t {
+		out[k] = Mix(tone, to[k], amount)
+	}
+	return out
+}
+
 // Toward returns the tones each mixed a fraction amount of the way to a color, as distance fades them into haze.
 func (t Tones) Toward(col Color, amount float64) Tones {
 	out := make(Tones, len(t))

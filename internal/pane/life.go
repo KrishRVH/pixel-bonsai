@@ -20,7 +20,6 @@ type life struct {
 	began, last time.Time
 	fed, marked time.Time // when tokens last arrived, and when it last reached a new stage
 	seen        showing
-	stage       art.Stage
 	growth      float64 // the age it shows
 }
 
@@ -28,9 +27,9 @@ type life struct {
 // still life shows its true age at once, and nothing moves.
 func (l *life) step(s showing, now time.Time, still bool) (growth float64, m art.Moment, glimmer float64) {
 	if l.began.IsZero() {
-		l.began, l.last, l.seen, l.stage = now, now, s, art.StageAt(s.growth())
+		l.began, l.last, l.seen = now, now, s
 	}
-	target, stage := s.growth(), art.StageAt(s.growth())
+	target := s.growth()
 	switched := l.seen.Variety.ID != s.Variety.ID
 	if switched {
 		l.growth = target // a switch shows the next tree as it stands
@@ -39,7 +38,7 @@ func (l *life) step(s showing, now time.Time, still bool) (growth float64, m art
 		l.fed, l.marked = time.Time{}, time.Time{} // the last tree's news
 	} else if s.Tokens > l.seen.Tokens {
 		l.fed = now
-		if stage > l.stage {
+		if art.StageAt(target) > art.StageAt(l.seen.growth()) {
 			l.marked = now
 		}
 	}
@@ -47,7 +46,7 @@ func (l *life) step(s showing, now time.Time, still bool) (growth float64, m art
 	if still || math.Abs(l.growth-target) < 0.0005 {
 		l.growth = target
 	}
-	l.last, l.seen, l.stage = now, s, stage
+	l.last, l.seen = now, s
 	if still {
 		return target, art.Moment{}, 0
 	}

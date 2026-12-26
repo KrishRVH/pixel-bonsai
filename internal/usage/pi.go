@@ -1,9 +1,6 @@
 package usage
 
-import (
-	"encoding/json"
-	"path/filepath"
-)
+import "path/filepath"
 
 // piFiles finds the sessions of Pi and Oh My Pi, which share a format: under ~/.pi/agent/sessions and
 // ~/.omp/agent/sessions, and under PI_CODING_AGENT_SESSION_DIR or the sessions folder in PI_CODING_AGENT_DIR.
@@ -23,11 +20,11 @@ func piFiles(env Env) []string {
 type piLine struct {
 	Type      string `json:"type"`
 	ID        string `json:"id"`
-	Timestamp *stamp `json:"timestamp"`
+	Timestamp stamp  `json:"timestamp"`
 	Message   *struct {
 		Role       string `json:"role"`
 		ResponseID string `json:"responseId"`
-		Timestamp  *stamp `json:"timestamp"`
+		Timestamp  stamp  `json:"timestamp"`
 		Usage      *struct {
 			Total      count `json:"totalTokens"`
 			Input      count `json:"input"`
@@ -41,21 +38,14 @@ type piLine struct {
 // piParser reads assistant messages' usage. A forked session copies its parent's entries, so the key is the
 // provider's response id or, without one, the entry's id and time.
 func piParser(string) lineParser {
-	return func(line []byte) (event, bool, error) {
-		var l piLine
-		if err := json.Unmarshal(line, &l); err != nil {
-			return event{}, false, err
-		}
+	return decoded(func(l *piLine) event {
 		m := l.Message
 		if l.Type != "message" || m == nil || m.Role != assistant || m.Usage == nil {
-			return event{}, false, nil
+			return event{}
 		}
 		when := l.Timestamp
-		if when == nil || when.Time.IsZero() {
+		if when.Time.IsZero() {
 			when = m.Timestamp
-		}
-		if when == nil {
-			when = &stamp{}
 		}
 		u := m.Usage
 		tokens := int64(u.Total)
@@ -64,10 +54,10 @@ func piParser(string) lineParser {
 		}
 		switch {
 		case m.ResponseID != "":
-			return event{key("response", m.ResponseID), when.Time, tokens}, true, nil
+			return event{key("response", m.ResponseID), when.Time, tokens}
 		case l.ID != "":
-			return event{key("entry", l.ID, when.Raw), when.Time, tokens}, true, nil
+			return event{key("entry", l.ID, when.Raw), when.Time, tokens}
 		}
-		return event{}, false, nil
-	}
+		return event{}
+	})
 }

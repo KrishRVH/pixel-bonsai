@@ -1,7 +1,6 @@
 package usage
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"strconv"
 )
@@ -33,21 +32,17 @@ type codexLine struct {
 // event's time and counters, which the copy shares.
 func codexParser(string) lineParser {
 	var lastTotal int64
-	return func(line []byte) (event, bool, error) {
-		var l codexLine
-		if err := json.Unmarshal(line, &l); err != nil {
-			return event{}, false, err
-		}
+	return decoded(func(l *codexLine) event {
 		p := l.Payload
 		if l.Type != "event_msg" || p == nil || p.Type != "token_count" || p.Info == nil || p.Info.Total == nil {
-			return event{}, false, nil
+			return event{}
 		}
 		total := int64(p.Info.Total.Tokens)
 		if total == 0 || total == lastTotal || p.Info.Last == nil || p.Info.Last.Tokens == 0 {
-			return event{}, false, nil
+			return event{}
 		}
 		lastTotal = total
 		last := int64(p.Info.Last.Tokens)
-		return event{key(l.Timestamp.Raw, strconv.FormatInt(total, 10), strconv.FormatInt(last, 10)), l.Timestamp.Time, last}, true, nil
-	}
+		return event{key(l.Timestamp.Raw, strconv.FormatInt(total, 10), strconv.FormatInt(last, 10)), l.Timestamp.Time, last}
+	})
 }

@@ -22,8 +22,8 @@ func FuzzParsers(f *testing.F) {
 	parsers := []func(string) lineParser{claudeParser, codexParser, copilotParser, antigravityParser, piParser, qwenParser, kimiParser, feedParser}
 	f.Fuzz(func(t *testing.T, line []byte) {
 		for _, parser := range parsers {
-			e, ok, err := parser("/sessions/a/.system_generated/logs/transcript.jsonl")(line)
-			if ok && (err != nil || e.Tokens < 0) {
+			e, err := parser("/sessions/a/.system_generated/logs/transcript.jsonl")(line)
+			if e.Key != "" && (err != nil || e.Tokens < 0) {
 				t.Errorf("parsed %q to %+v, %v", line, e, err)
 			}
 		}

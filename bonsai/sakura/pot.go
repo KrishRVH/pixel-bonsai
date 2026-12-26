@@ -27,7 +27,7 @@ var (
 )
 
 // nurseryPot paints the plain plastic pot a young tree starts in, its soil, and its name tag.
-func nurseryPot(c *art.Canvas, _ float64) {
+func nurseryPot(c *art.Canvas) {
 	c.Cast(24.6, 28.5, 5.4, 0.8)
 	c.Turned(art.Turned{X: 24, Y0: soilY, Y1: 28.6, Tones: plastic, Half: func(v float64) float64 {
 		if v < 0.24 {
@@ -45,7 +45,7 @@ func nurseryPot(c *art.Canvas, _ float64) {
 		}
 		return 0
 	}})
-	soil(c, 24, 4.3, 0.5)
+	soil(c, 4.3, 0.5)
 	tag(c)
 }
 
@@ -59,10 +59,10 @@ func tag(c *art.Canvas) {
 	}})
 }
 
-// soil paints a low mound of grit half units to each side of x, rise units above the rim.
-func soil(c *art.Canvas, x, half, rise float64) {
-	for _, p := range c.Scan(x-half, soilY-rise-0.6, x+half, soilY) {
-		u := (p.X - x) / half
+// soil paints a low mound of grit half units to each side of the pot's middle, rise units above the rim.
+func soil(c *art.Canvas, half, rise float64) {
+	for _, p := range c.Scan(24-half, soilY-rise-0.6, 24+half, soilY) {
+		u := (p.X - 24) / half
 		top := soilY - rise*(1-u*u) - 0.25*art.Noise(p.I, 0, 71)
 		if p.Y < top || (p.Y < soilY-0.35*rise && c.Has(p.I, p.J)) {
 			continue
@@ -72,7 +72,8 @@ func soil(c *art.Canvas, x, half, rise float64) {
 }
 
 // soilLip paints soil heaped against the front of what grows from it, from x0 to x1.
-func soilLip(c *art.Canvas, x0, x1 float64, salt int) {
+func soilLip(c *art.Canvas, x0, x1 float64) {
+	const salt = 5
 	for _, p := range c.Scan(x0, soilY-0.7, x1, soilY+0.1) {
 		if p.Y > soilY-0.5*art.Grain(p.X*1.6, 0, salt)-0.1 {
 			c.Put(p.I, p.J, soilTones, 0.6+2.4*art.Noise(p.I, p.J, salt))
@@ -108,7 +109,7 @@ func bonsaiPot(c *art.Canvas, g float64) {
 	}, Glaze: func(u, v, shade float64) float64 {
 		return glaze(c, u, v, shade, wide)
 	}})
-	soil(c, 24, wide-0.7, 0.9)
+	soil(c, wide-0.7, 0.9)
 }
 
 // glaze returns the tones celadon adds at u across and v down a pot wide units to a side.
@@ -219,7 +220,7 @@ func litter(c *art.Canvas, y0, y1, share float64) {
 
 // boulder paints a weathered stone with moss on its shoulder.
 func boulder(c *art.Canvas) {
-	c.Blob(art.Blob{X: 32.4, Y: 22.6, RX: 2.4, RY: 1.7, Tones: rock, Lump: 0.16, Salt: 81, Where: func(_, y float64) bool { return y < soilY-0.1 }, Skin: func(x, y, _ float64) float64 {
+	c.Blob(art.Blob{X: 32.4, Y: 22.6, RX: 2.4, RY: 1.7, Tones: rock, Lump: 0.16, Salt: 81, Where: aboveSoil, Skin: func(x, y, _ float64) float64 {
 		id, inside := art.Plate(x*0.7+0.3*y, y*0.8, 82)
 		if inside < 0.05 {
 			return -1.2

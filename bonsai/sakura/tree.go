@@ -50,7 +50,7 @@ var boughs = []bough{
 	highLeft:  {0.53, []art.Point{{X: 18.4, Y: 11.4}, {X: 15, Y: 10.2}, {X: 11.8, Y: 8}, {X: 7.4, Y: 8.4}}, 2.3, art.YoungTree},
 	highRight: {0.80, []art.Point{{X: 30.4, Y: 8.4}, {X: 33.6, Y: 8}, {X: 36.8, Y: 5.8}, {X: 40.4, Y: 6}}, 2.0, art.FirstStyling},
 	lowRight:  {0.17, []art.Point{{X: 28.4, Y: 19.6}, {X: 31, Y: 20}, {X: 33.6, Y: 19}}, 1.4, art.LayeredPads},
-	apex:      {1, []art.Point{{X: 24.4, Y: 4.4}}, 1, art.YoungTree},
+	apex:      {share: 1}, // the trunk's own tip, which carries puffs and grows no limb
 }
 
 // A puff is a cloud of blossom on the finished tree: its bough, its center and radii, how far toward the light it

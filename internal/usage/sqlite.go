@@ -14,56 +14,107 @@ import (
 	_ "modernc.org/sqlite" // Registers the pure-Go "sqlite" driver, so builds need no C compiler.
 )
 
-// databases are the SQLite files a source reads, each with the watermarks the source reached in it.
-type databases map[string]*database
+// A tableReader reads a source kept in SQLite databases: it finds them and reads each table from its last mark on.
+type tableReader struct {
+	env    Env
+	find   func(Env) []string
+	tables []table
+	files  map[string]*database
+}
 
+// A table holds a source's usage. Its query takes the highest mark read so far, 0 at first, and selects the mark and
+// the JSON record of each row to read. Marks only rise, as an id or an update time does. Sources that share a table
+// call its parser at once, so the parser keeps no state.
+type table struct {
+	name, query string
+	parse       lineParser
+}
+
+// A database is a SQLite file and the mark reached in each of its tables.
 type database struct {
 	info  os.FileInfo
 	marks map[string]int64
 }
 
-// A dbReader reads a database's rows past its watermarks, raising each watermark only once its rows were read.
-type dbReader func(ctx context.Context, db *sql.DB, marks map[string]int64) (malformed int, err error)
+func newTableReader(env Env, find func(Env) []string, tables ...table) *tableReader {
+	return &tableReader{env: env, find: find, tables: tables, files: map[string]*database{}}
+}
 
-// read reads each database among paths that exists, and forgets the ones that vanished. A missing database has
-// recorded nothing yet. A replaced file is read again from its start; one that is busy or migrating returns its error
-// and is read again on the next update.
-func (d *databases) read(ctx context.Context, paths []string, readDB dbReader) (Stats, error) {
+// read reads each database that exists, and forgets the ones that vanished. A missing database has recorded nothing
+// yet. A replaced file is read again from its start; one that is busy or migrating returns its error and is read again
+// on the next update.
+func (r *tableReader) read(ctx context.Context, add func(event)) (Stats, error) {
 	var stats Stats
 	var errs []error
-	next := databases{}
-	for _, path := range paths {
+	files := map[string]*database{}
+	for _, path := range r.find(r.env) {
 		info, err := os.Stat(path)
 		if err != nil {
 			continue
 		}
 		stats.Places = append(stats.Places, path)
-		s := (*d)[path]
+		s := r.files[path]
 		if s == nil || !os.SameFile(s.info, info) {
 			s = &database{marks: map[string]int64{}}
 		}
 		s.info = info
-		next[path] = s
-		malformed, err := readDatabase(ctx, path, s.marks, readDB)
+		files[path] = s
+		malformed, err := r.readDatabase(ctx, path, s.marks, add)
 		stats.Malformed += malformed
 		if err != nil {
-			errs = append(errs, err)
+			errs = append(errs, fmt.Errorf("%s: %w", path, err))
 		}
 	}
-	*d = next
+	r.files = files
 	return stats, errors.Join(errs...)
 }
 
-func readDatabase(ctx context.Context, path string, marks map[string]int64, readDB dbReader) (malformed int, err error) {
+func (r *tableReader) readDatabase(ctx context.Context, path string, marks map[string]int64, add func(event)) (malformed int, err error) {
 	db, err := sql.Open("sqlite", readOnlyURI(path))
 	if err != nil {
-		return 0, fmt.Errorf("open %s: %w", path, err)
+		return 0, fmt.Errorf("open: %w", err)
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	malformed, err = readDB(ctx, db, marks)
-	if err != nil {
-		return malformed, fmt.Errorf("%s: %w", path, err)
+	for _, t := range r.tables {
+		n, err := t.read(ctx, db, marks, add)
+		malformed += n
+		if err != nil {
+			return malformed, fmt.Errorf("read %s: %w", t.name, err)
+		}
 	}
+	return malformed, nil
+}
+
+// read reads the table's rows from its mark on, and raises the mark to the highest once they are read. A table the
+// database lacks, as one its harness has not migrated yet may, has nothing to read.
+func (t table) read(ctx context.Context, db *sql.DB, marks map[string]int64, add func(event)) (malformed int, err error) {
+	var found int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", t.name).Scan(&found); err != nil || found == 0 {
+		return 0, err
+	}
+	high := marks[t.name]
+	rows, err := db.QueryContext(ctx, t.query, high)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var mark int64
+		var record []byte
+		if err := rows.Scan(&mark, &record); err != nil {
+			return malformed, err
+		}
+		high = max(high, mark)
+		e, err := t.parse(record)
+		if err != nil {
+			malformed++
+		}
+		add(e)
+	}
+	if err := rows.Err(); err != nil {
+		return malformed, err
+	}
+	marks[t.name] = high
 	return malformed, nil
 }
 
@@ -78,13 +129,4 @@ func readOnlyURI(path string) string {
 		p = "/" + p
 	}
 	return (&url.URL{Scheme: "file", Path: p, RawQuery: "mode=ro"}).String()
-}
-
-// hasTable reports whether a database has a table. A database a harness has not migrated yet may lack one.
-func hasTable(ctx context.Context, db *sql.DB, name string) (bool, error) {
-	var n int
-	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", name).Scan(&n); err != nil {
-		return false, fmt.Errorf("list tables: %w", err)
-	}
-	return n > 0, nil
 }

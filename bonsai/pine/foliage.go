@@ -303,7 +303,7 @@ func (q cloud) body(c *art.Canvas, k art.Clump) {
 	di, dj := c.Sway(k.X, k.Y, k.Salt)
 	for _, s := range c.Scan(k.X-k.RX, k.Y-k.RY, k.X+k.RX, k.Y+k.RY) {
 		nx, ny := (s.X-k.X)/k.RX, (s.Y-k.Y)/k.RY
-		rag := art.Grain(float64(s.I)/2.3, float64(s.J)/2.3, k.Salt)
+		rag := art.Cluster(s.I, s.J, k.Salt)
 		if edge := 0.8 + 0.3*rag; nx*nx+ny*ny > edge*edge || s.Y > q.foot+0.35*rag {
 			continue
 		}

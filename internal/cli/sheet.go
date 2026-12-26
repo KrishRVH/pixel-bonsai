@@ -15,7 +15,7 @@ func (a App) sheet(args []string) error {
 	fs := a.flags("sheet", "pixel-bonsai sheet DIR [VARIETY ...] [--scale S] [--zoom N]")
 	scale := fs.Float64("scale", 1, "canvas scale of the stage grid")
 	zoom := fs.Int("zoom", 6, "PNG pixels per tree pixel")
-	positional, err := parse(fs, args)
+	positional, err := a.parse(fs, args)
 	if err != nil {
 		return err
 	}

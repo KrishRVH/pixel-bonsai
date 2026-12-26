@@ -177,7 +177,6 @@ type pane struct {
 // shows nothing known, so the next picture is drawn whole.
 type drawn struct {
 	view          scene.View
-	variety       string
 	width, height int
 	caption       string
 }
@@ -222,15 +221,14 @@ func (p *pane) draw() error {
 // picture returns the escape codes that bring the picture, width cells by rows lines, up to date.
 func (p *pane) picture(s showing, now time.Time, width, rows int) string {
 	growth, moment, glimmer := p.life.step(s, now, p.garden.Still)
-	v := scene.View{Growth: growth, Moment: moment, Glimmer: glimmer, Scenery: !p.garden.Bare && p.opts.Mode != ansi.NoColor}
+	v := scene.View{Variety: s.Variety, Growth: growth, Moment: moment, Glimmer: glimmer, Scenery: !p.garden.Bare && p.opts.Mode != ansi.NoColor}
 	if v.Scenery {
 		v.Hour = scene.Hour(now)
 	}
-	if rows <= 0 || (v.Same(p.drawn.view) && s.Variety.ID == p.drawn.variety) {
+	if rows <= 0 || v.Same(p.drawn.view) {
 		return ""
 	}
-	p.drawn.view, p.drawn.variety = v, s.Variety.ID
-	v.Variety = s.Variety
+	p.drawn.view = v
 	return p.screen.Draw(p.painter.Draw(v, width, 2*rows))
 }
 

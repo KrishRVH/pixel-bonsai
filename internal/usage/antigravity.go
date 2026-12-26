@@ -1,7 +1,6 @@
 package usage
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"strconv"
 )
@@ -27,18 +26,14 @@ type antigravityLine struct {
 // conversation, named by the transcript's folder, and the step's index.
 func antigravityParser(path string) lineParser {
 	conversation := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(path))))
-	return func(line []byte) (event, bool, error) {
-		var l antigravityLine
-		if err := json.Unmarshal(line, &l); err != nil {
-			return event{}, false, err
-		}
+	return decoded(func(l *antigravityLine) event {
 		if l.Source != "MODEL" || l.Status != "DONE" || l.Step == nil {
-			return event{}, false, nil
+			return event{}
 		}
 		tokens := int64(l.Total)
 		if tokens == 0 {
 			tokens = sum(l.Input, l.Output, l.CacheRead, l.CacheCreation)
 		}
-		return event{key(conversation, strconv.FormatInt(*l.Step, 10)), l.CreatedAt.Time, tokens}, true, nil
-	}
+		return event{key(conversation, strconv.FormatInt(*l.Step, 10)), l.CreatedAt.Time, tokens}
+	})
 }

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -15,9 +16,20 @@ import (
 	"sync/atomic"
 )
 
-// A lineParser reads one JSON log line into an event. It reports false for a line that holds no usage. A parser may
-// keep state across the lines of one file.
-type lineParser func(line []byte) (event, bool, error)
+// A lineParser reads one JSON record into an event, one without a key when the record holds no usage. A parser may keep
+// state across the lines of one file.
+type lineParser func(line []byte) (event, error)
+
+// decoded returns a parser that decodes a record into an L for read to take its event from.
+func decoded[L any](read func(*L) event) lineParser {
+	return func(line []byte) (event, error) {
+		var l L
+		if err := json.Unmarshal(line, &l); err != nil {
+			return event{}, err
+		}
+		return read(&l), nil
+	}
+}
 
 // A tailer reads a JSONL source: it finds the source's files and reads each from where it left off. Logs only grow,
 // so a file that shrank or was replaced is read again from its start; the ledger's dedupe makes that harmless.
@@ -45,17 +57,13 @@ func newTailer(env Env, find func(Env) []string, marker []byte, parser func(stri
 // forgotten; one that could not be read is left to the next update, as it may be mid-rotation or briefly locked.
 func (t *tailer) read(ctx context.Context, add func(event)) (Stats, error) {
 	paths := t.find(t.env)
-	prev := make([]*tailFile, len(paths))
-	for k, path := range paths {
-		prev[k] = t.files[path]
-	}
 	reads := make([]fileRead, len(paths))
 	var next atomic.Int64
 	var wg sync.WaitGroup
 	for range min(runtime.GOMAXPROCS(0), len(paths)) {
 		wg.Go(func() {
 			for k := int(next.Add(1) - 1); k < len(paths) && ctx.Err() == nil; k = int(next.Add(1) - 1) {
-				reads[k] = t.readFile(ctx, paths[k], prev[k])
+				reads[k] = t.readFile(ctx, paths[k], t.files[paths[k]])
 			}
 		})
 	}
@@ -147,14 +155,11 @@ func (t *tailer) consume(line []byte, parse lineParser, add func(event)) bool {
 	if len(bytes.TrimSpace(line)) == 0 || !bytes.Contains(line, t.marker) {
 		return true
 	}
-	e, ok, err := parse(line)
-	if err != nil {
-		return false
-	}
-	if ok {
+	e, err := parse(line)
+	if e.Key != "" {
 		add(e)
 	}
-	return true
+	return err == nil
 }
 
 // walk returns the files under root whose names match pattern, sorted. A missing root has none.

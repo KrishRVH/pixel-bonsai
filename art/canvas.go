@@ -176,15 +176,14 @@ func (c *Canvas) Layer() *Canvas {
 	return NewScene(c.w, c.h, c.ox, c.oy, c.scale).At(c.moment)
 }
 
-// Overlay paints the set pixels of src, a [Canvas.Layer] of this canvas, over this one where keep reports true. A nil
-// keep takes them all.
+// Overlay paints the set pixels of src, a [Canvas.Layer] of this canvas, over this one where keep reports true.
 func (c *Canvas) Overlay(src *Canvas, keep func(i, j int) bool) {
 	number := make([]uint16, len(src.tones)+1)
 	for k, t := range src.tones {
 		number[k+1] = c.register(t)
 	}
 	for k, d := range src.px {
-		if d.tones != 0 && (keep == nil || keep(k%c.w-c.ox, k/c.w-c.oy)) {
+		if d.tones != 0 && keep(k%c.w-c.ox, k/c.w-c.oy) {
 			d.tones = number[d.tones]
 			c.px[k] = d
 		}

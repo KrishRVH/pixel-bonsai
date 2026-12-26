@@ -15,10 +15,8 @@ const (
 	keyDown
 	keyLeft
 	keyRight
-	keyEnter
 	keyEscape
 	mouseClick
-	mouseWheel
 )
 
 // An input is one key press or mouse event.
@@ -28,10 +26,10 @@ type input struct {
 	X, Y int  // the cell clicked, zero-based, for a click
 }
 
-// A decoder reads terminal input as a stream: ASCII characters, arrows, Enter, Escape, and the clicks and wheel turns
-// of mouse reports. It skips other escape sequences, such as focus reports and function keys, and the bytes of
-// non-ASCII characters. A read can end partway through an escape sequence, so the decoder keeps an unfinished one
-// until the next read finishes it.
+// A decoder reads terminal input as a stream: ASCII characters, arrows, Escape, and the clicks of mouse reports. It
+// skips other escape sequences, such as wheel turns, focus reports, and function keys, and the bytes of non-ASCII
+// characters. A read can end partway through an escape sequence, so the decoder keeps an unfinished one until the next
+// read finishes it.
 type decoder struct {
 	pending []byte // the start of an unfinished escape sequence
 }
@@ -75,8 +73,6 @@ func next(data []byte) (input, int, bool) {
 	switch c := data[0]; {
 	case c == 0x1b:
 		return escape(data)
-	case c == '\r' || c == '\n':
-		return input{Kind: keyEnter}, 1, true
 	case c < 0x80:
 		return input{Kind: keyChar, Char: c}, 1, true
 	}
@@ -176,15 +172,13 @@ func sgrMouse(params string, press bool) (input, bool) {
 	return mouse(n[0], n[1]-1, n[2]-1, press)
 }
 
-// mouse returns the input a report of a button at cell (x, y) is: a press of any button is a click, and buttons 64
-// and 65 are the wheel. The button's bits 4, 8, and 16 are the Shift, Alt, and Ctrl keys, which change nothing here;
-// in X10 reports a release is button 3.
+// mouse returns the input a report of a button at cell (x, y) is: a press of any button is a click. Buttons 64 and 65
+// are the wheel, which is no input. The button's bits 4, 8, and 16 are the Shift, Alt, and Ctrl keys, which change
+// nothing here; in X10 reports a release is button 3.
 func mouse(button, x, y int, press bool) (input, bool) {
 	switch button &^ (4 | 8 | 16) {
 	case 0, 1, 2:
 		return input{Kind: mouseClick, X: x, Y: y}, press
-	case 64, 65:
-		return input{Kind: mouseWheel}, true
 	}
 	return input{}, false
 }
@@ -200,14 +194,13 @@ type action struct {
 
 // act returns what a run of inputs asks for. q, Ctrl+C, and Ctrl+D quit. A click on the caption's variety, v, Tab, or
 // the right arrow steps to the next variety, and the left arrow to the previous. s switches the scenery and m the
-// motion. The wheel does nothing. Any other key or click switches between today and lifetime.
+// motion. Any other key or click switches between today and lifetime.
 func act(inputs []input, target clickTarget) action {
 	var a action
 	for _, in := range inputs {
 		switch {
 		case in.Kind == keyChar && (in.Char == 'q' || in.Char == 'Q' || in.Char == 0x03 || in.Char == 0x04):
 			a.Quit = true
-		case in.Kind == mouseWheel:
 		case in.Kind == keyChar && (in.Char == 's' || in.Char == 'S'):
 			a.Scenery = !a.Scenery
 		case in.Kind == keyChar && (in.Char == 'm' || in.Char == 'M'):

@@ -29,7 +29,7 @@ func Dir(home string, getenv func(string) string, goos string) (string, error) {
 			return "", errors.New("find the state folder: neither LOCALAPPDATA nor a home folder is set")
 		}
 		return filepath.Join(home, "AppData", "Local", "pixel-bonsai"), nil
-	case "darwin", "ios":
+	case "darwin":
 		if home == "" {
 			return "", errors.New("find the state folder: no home folder")
 		}
@@ -62,13 +62,10 @@ func Locked(path string, fn func() error) (err error) {
 }
 
 // WriteAtomic replaces the file at path with data: it writes a temporary file beside it, syncs it, and renames it over
-// the old one, so a reader sees the old contents or the new, never a mix.
+// the old one, so a reader sees the old contents or the new, never a mix. The folder must exist, as it does inside
+// [Locked].
 func WriteAtomic(path string, data []byte) (err error) {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return fmt.Errorf("create %s: %w", dir, err)
-	}
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}

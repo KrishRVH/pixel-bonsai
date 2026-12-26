@@ -80,7 +80,7 @@ func (c *Canvas) Clump(k Clump, f Foliage) {
 	for j := int(math.Floor(cy - ry)); j <= int(math.Ceil(cy+ry)); j++ {
 		for i := int(math.Floor(cx - rx)); i <= int(math.Ceil(cx+rx)); i++ {
 			nx, ny := (float64(i)+0.5-cx)/rx, (float64(j)+0.5-cy)/ry
-			edge := 0.78 + 0.34*Grain(float64(i)/clusterSize, float64(j)/clusterSize, k.Salt)
+			edge := 0.78 + 0.34*Cluster(i, j, k.Salt)
 			if nx*nx+ny*ny < edge*edge {
 				shade := Smooth(Lit(nx, ny)*1.2-0.1) + 0.24*(edge-0.95)
 				c.Put(i+di, j+dj, f.Tones, max(0, body*shade+min(0.4, k.Lift)))

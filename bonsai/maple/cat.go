@@ -9,29 +9,27 @@ import (
 
 // fur is a calico's coat by the letters her sprites are drawn in: white from lit to shade, orange, black, the pink of
 // ears and nose, the dark line of a closed eye, and the amber of an open one.
-var fur = []struct {
-	letter rune
-	col    art.Color
-}{
-	{'w', 0xfbf3e4},
-	{'v', 0xcfc0cb},
-	{'u', 0x8f7f9c},
-	{'O', 0xf0a04c},
-	{'o', 0xc9702f},
-	{'K', 0x4b3f55},
-	{'k', 0x2e2438},
-	{'p', 0xd98a86},
-	{'d', 0x3a2434},
-	{'y', 0xd9b64a},
+var fur = map[rune]art.Color{
+	'w': 0xfbf3e4,
+	'v': 0xcfc0cb,
+	'u': 0x8f7f9c,
+	'O': 0xf0a04c,
+	'o': 0xc9702f,
+	'K': 0x4b3f55,
+	'k': 0x2e2438,
+	'p': 0xd98a86,
+	'd': 0x3a2434,
+	'y': 0xd9b64a,
 }
 
 // A sprite is a drawing in whole pixels, one letter of fur each, '.' for none.
 type sprite []string
 
-// A cat is one size of the sleeping cat: her curled body; her ears, up or one turned, over her face, asleep or awake;
-// the row of the body her head lies at, and how far she lifts it; the row that swells as she breathes; and the tip of
-// her tail as she flicks it, with where it lies.
+// A cat is one size of the sleeping cat: the smallest scale she is drawn at; her curled body; her ears, up or one
+// turned, over her face, asleep or awake; the row of the body her head lies at, and how far she lifts it; the row that
+// swells as she breathes; and the tip of her tail as she flicks it, with where it lies.
 type cat struct {
+	scale                       float64
 	body                        sprite
 	ears, turned, asleep, awake sprite
 	headY, lift, waist          int
@@ -39,25 +37,25 @@ type cat struct {
 	tipX, tipY                  int
 }
 
-// sizes is the smallest scale each of cats is drawn at.
-var sizes = []float64{0, 0.9, 1.4, 2.3, 3.6}
-
 // cats are the cat from the smallest size to the largest.
 var cats = []cat{
 	{body: sprite{".KO.", "wwwk"}, ears: sprite{"O"}, turned: sprite{"."}, waist: 1},
 	{
-		body: sprite{"...KOo..", ".wKKOww.", "wwwwwwvk", ".vwoKKk."},
-		ears: sprite{"O.K"}, turned: sprite{"O.."}, asleep: sprite{"www"}, awake: sprite{"dwd"},
+		scale: 0.9,
+		body:  sprite{"...KOo..", ".wKKOww.", "wwwwwwvk", ".vwoKKk."},
+		ears:  sprite{"O.K"}, turned: sprite{"O.."}, asleep: sprite{"www"}, awake: sprite{"dwd"},
 		headY: 1, waist: 2,
 	},
 	{
-		body: sprite{"......wOOo..", "....wwOOowK.", "..vwwwwOowKK", ".vwwwwwwwwKk", ".vwwwwvvvwvk", ".vwwwvKKKKkk", "..uuuOookkk."},
-		ears: sprite{"O...K"}, turned: sprite{"O...."},
+		scale: 1.4,
+		body:  sprite{"......wOOo..", "....wwOOowK.", "..vwwwwOowKK", ".vwwwwwwwwKk", ".vwwwwvvvwvk", ".vwwwvKKKKkk", "..uuuOookkk."},
+		ears:  sprite{"O...K"}, turned: sprite{"O...."},
 		asleep: sprite{"OOwKK", "wdwdv", ".wpv."}, awake: sprite{"OOwKK", "wywyv", "wwpwv", ".wwv."},
 		headY: 2, lift: 1, waist: 3,
 		tip: sprite{"O", "O"}, tipX: 4, tipY: 5,
 	},
 	{
+		scale: 2.3,
 		body: sprite{
 			"........wkKKOo.....",
 			".....vwwwkKKKOOo...",
@@ -77,6 +75,7 @@ var cats = []cat{
 		tip: sprite{".O", "OO", "Oo"}, tipX: 7, tipY: 6,
 	},
 	{
+		scale: 3.6,
 		body: sprite{
 			"............wwwkKKKKoo........",
 			".........vwwwwwkKKKKKOOoo.....",
@@ -127,8 +126,8 @@ var cats = []cat{
 // now and then, and once in a long while lifts her head, looks, blinks, and settles again.
 func visitor(c *art.Canvas) {
 	k := cats[0]
-	for n, scale := range sizes {
-		if c.Scale() >= scale {
+	for n := range cats {
+		if c.Scale() >= cats[n].scale {
 			k = cats[n]
 		}
 	}
@@ -177,10 +176,8 @@ func happens(t, period, lasts float64, salt int) bool {
 func (s sprite) paint(c *art.Canvas, i, j int) {
 	for row, letters := range s {
 		for col, letter := range letters {
-			for _, f := range fur {
-				if f.letter == letter {
-					c.Dab(i+col, j+row, f.col)
-				}
+			if shown, ok := fur[letter]; ok {
+				c.Dab(i+col, j+row, shown)
 			}
 		}
 	}
@@ -193,9 +190,12 @@ func (s sprite) shade(c *art.Canvas, i, j int) {
 			if letter == '.' {
 				continue
 			}
-			for _, d := range [4][3]int{{0, -1, 1}, {-1, 0, 1}, {1, 0, 1}, {0, 1, 2}} {
-				if x, y := i+col+d[0], j+row+d[1]; isWhite(c, x, y) {
-					c.Dab(x, y, fur[d[2]].col)
+			for _, d := range []struct {
+				i, j int
+				tone rune
+			}{{0, -1, 'v'}, {-1, 0, 'v'}, {1, 0, 'v'}, {0, 1, 'u'}} {
+				if x, y := i+col+d.i, j+row+d.j; isWhite(c, x, y) {
+					c.Dab(x, y, fur[d.tone])
 				}
 			}
 		}
@@ -205,5 +205,5 @@ func (s sprite) shade(c *art.Canvas, i, j int) {
 // isWhite reports whether pixel (i, j) shows the white of the coat.
 func isWhite(c *art.Canvas, i, j int) bool {
 	col, ok := c.Get(i, j)
-	return ok && (col == fur[0].col || col == fur[1].col)
+	return ok && (col == fur['w'] || col == fur['v'])
 }

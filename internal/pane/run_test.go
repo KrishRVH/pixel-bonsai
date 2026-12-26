@@ -111,11 +111,7 @@ func TestThePaneGrowsTheTreeAndSwitchesItUntilQuit(t *testing.T) {
 	term.mu.Lock()
 	term.width, term.height = 100, 40
 	term.mu.Unlock()
-	before := len(term.output())
 	term.waitFor(t, "\x1b[40;1H") // redrawn to the taller pane's last line
-	if len(term.output()) == before {
-		t.Error("a resize did not redraw")
-	}
 	term.keys <- []byte("q")
 	finish(t, done)
 	out := term.output()

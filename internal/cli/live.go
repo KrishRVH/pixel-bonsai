@@ -20,7 +20,7 @@ const countEvery = time.Minute
 func (a App) live(ctx context.Context, args []string) (err error) {
 	fs := a.flags("pixel-bonsai", "pixel-bonsai [--color auto|truecolor|256|none]")
 	colors := fs.String("color", "auto", "colors: auto (from the environment), truecolor, 256, or none")
-	if err := parseNone(fs, args); err != nil {
+	if err := a.parseNone(fs, args); err != nil {
 		return err
 	}
 	mode := ansi.Detect(a.Getenv)

@@ -144,7 +144,7 @@ func paintBall(c *art.Canvas, b ball, k kind, lift float64) {
 	for j := int(math.Floor(cy - ry)); j <= int(math.Ceil(cy+ry)); j++ {
 		for i := int(math.Floor(cx - rx)); i <= int(math.Ceil(cx+rx)); i++ {
 			nx, ny := (float64(i)+0.5-cx)/rx, (float64(j)+0.5-cy)/ry
-			edge := 0.72 + 0.34*art.Grain(float64(i)/2.3, float64(j)/2.3, b.salt)
+			edge := 0.72 + 0.34*art.Cluster(i, j, b.salt)
 			if nx*nx+ny*ny < edge*edge {
 				c.Put(i+di, j+dj, k.tones, k.level(b.shade(nx, ny), lift-1.2))
 			}

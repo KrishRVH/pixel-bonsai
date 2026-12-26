@@ -1,7 +1,7 @@
 package usage
 
 import (
-	"encoding/json"
+	"fmt"
 	"path/filepath"
 )
 
@@ -29,16 +29,12 @@ type kimiLine struct {
 // folder, with the record's time, model, scope, and counts.
 func kimiParser(path string) lineParser {
 	agent := filepath.Base(filepath.Dir(path))
-	return func(line []byte) (event, bool, error) {
-		var l kimiLine
-		if err := json.Unmarshal(line, &l); err != nil {
-			return event{}, false, err
-		}
+	return decoded(func(l *kimiLine) event {
 		if l.Type != "usage.record" || l.Usage == nil {
-			return event{}, false, nil
+			return event{}
 		}
 		u := l.Usage
-		id := key(agent, l.Time.Raw, l.Model, l.Scope, counts(u.Input, u.CacheRead, u.CacheWrite, u.Output))
-		return event{id, l.Time.Time, sum(u.Input, u.CacheRead, u.CacheWrite, u.Output)}, true, nil
-	}
+		id := key(agent, l.Time.Raw, l.Model, l.Scope, fmt.Sprint(u.Input, u.CacheRead, u.CacheWrite, u.Output))
+		return event{id, l.Time.Time, sum(u.Input, u.CacheRead, u.CacheWrite, u.Output)}
+	})
 }

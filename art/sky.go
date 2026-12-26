@@ -17,7 +17,8 @@ type Sky struct {
 	Drift float64 // seconds the clouds have been moving; it steps slowly
 }
 
-// skies are the hours the light is picked by hand at. [SkyAt] blends the two an hour lies between.
+// skies are the hours the light is picked by hand at. [SkyAt] blends the two an hour lies between, and the last holds
+// until midnight.
 var skies = []Sky{
 	{Hour: 0, High: 0x0f1236, Low: 0x2c3168, Haze: 0x262b5e, Cloud: Tones{0x1b2050, 0x282e64, 0x3b437e, 0x5a639f}, Light: 0x9d8cd6, Dark: 1},
 	{Hour: 4.6, High: 0x141840, Low: 0x3b3a72, Haze: 0x302f66, Cloud: Tones{0x20245a, 0x32336e, 0x4b4788, 0x6f66a6}, Light: 0xa391d6, Dark: 1},
@@ -29,7 +30,6 @@ var skies = []Sky{
 	{Hour: 18.6, High: 0x3f3f86, Low: 0xf58a66, Haze: 0xa8648a, Cloud: Tones{0x4c3a78, 0x84518a, 0xcc6f80, 0xffa877}, Light: 0xe6b4b8, Dark: 0.35},
 	{Hour: 20, High: 0x1b1f52, Low: 0x6b4a86, Haze: 0x3f3a76, Cloud: Tones{0x25265c, 0x3a3472, 0x584689, 0x82609c}, Light: 0xb09ad2, Dark: 0.85},
 	{Hour: 21.5, High: 0x0f1236, Low: 0x2c3168, Haze: 0x262b5e, Cloud: Tones{0x1b2050, 0x282e64, 0x3b437e, 0x5a639f}, Light: 0x9d8cd6, Dark: 1},
-	{Hour: 24, High: 0x0f1236, Low: 0x2c3168, Haze: 0x262b5e, Cloud: Tones{0x1b2050, 0x282e64, 0x3b437e, 0x5a639f}, Light: 0x9d8cd6, Dark: 1},
 }
 
 // SkyAt returns the sky at an hour from 0 to 24.
@@ -40,19 +40,15 @@ func SkyAt(hour float64) Sky {
 	}
 	a, b := skies[k-1], skies[k]
 	t := Clamp((hour - a.Hour) / (b.Hour - a.Hour))
-	s := Sky{
+	return Sky{
 		Hour:  hour,
 		High:  Mix(a.High, b.High, t),
 		Low:   Mix(a.Low, b.Low, t),
 		Haze:  Mix(a.Haze, b.Haze, t),
-		Cloud: make(Tones, len(a.Cloud)),
+		Cloud: a.Cloud.Blend(b.Cloud, t),
 		Light: Mix(a.Light, b.Light, t),
 		Dark:  a.Dark + (b.Dark-a.Dark)*t,
 	}
-	for n := range s.Cloud {
-		s.Cloud[n] = Mix(a.Cloud[n], b.Cloud[n], t)
-	}
-	return s
 }
 
 // Lit returns tones as the sky lights them, faded toward its haze by distance: 0 for something at hand and 1 for
@@ -247,13 +243,7 @@ func (c *Canvas) Boards(y float64, tones Tones, salt int) {
 // Lantern paints a paper floor lantern standing at (x, y), y its foot: a dark wooden frame round paper panels, which
 // glow once the sky is dark.
 func (c *Canvas) Lantern(x, y float64, s Sky) {
-	paper := s.Lit(Tones{0x8c7a68, 0xb8a58a, 0xdccbaa, 0xf4e8cc}, 0)
-	if s.Dark > 0 {
-		lit := Tones{0xc4562c, 0xf08a3c, 0xffc061, 0xfff0b8}
-		for k := range paper {
-			paper[k] = Mix(paper[k], lit[k], Smooth(s.Dark*1.6))
-		}
-	}
+	paper := s.Lit(Tones{0x8c7a68, 0xb8a58a, 0xdccbaa, 0xf4e8cc}, 0).Blend(Tones{0xc4562c, 0xf08a3c, 0xffc061, 0xfff0b8}, Smooth(s.Dark*1.6))
 	wood := s.Lit(Tones{0x1d1220, 0x3a2229, 0x5e3a30, 0x8a5b3e}, 0)
 	c.Cast(x+0.5, y, 2.6, 0.7)
 	c.Turned(Turned{X: x, Y0: y - 5.4, Y1: y - 0.6, Half: func(float64) float64 { return 1.75 }, Tones: paper, Glaze: func(u, v, shade float64) float64 {

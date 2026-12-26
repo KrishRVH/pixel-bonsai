@@ -59,8 +59,8 @@ A tree is a pure function of its age, scale, and moment, and a backdrop of its s
 same pixels on every call, so a frame never flickers. Builds for different processors can differ in a rare edge pixel,
 because the Go compiler may fuse a multiply and an add on processors such as arm64.
 
-- Take texture from `art.Noise` with a salt, never from random state. Prefer `art.Grain` and `art.Plate`, which cluster:
-  a lone pixel of noise reads as dirt.
+- Take texture from `art.Noise` with a salt, never from random state. Prefer `art.Grain`, `art.Cluster`, and
+  `art.Plate`, which cluster: a lone pixel of noise reads as dirt.
 - Paint with tones and a level, and darken with `Canvas.Dim`, so shadow stays on the hand-picked palette. Keep
   `Canvas.Shine` for things that give their own light.
 - Light comes from the upper left, everywhere.
@@ -99,10 +99,10 @@ because the Go compiler may fuse a multiply and an add on processors such as arm
 ## Add a harness
 
 1. Add `internal/usage/<harness>.go`. For JSONL logs, write a function that finds the files and a `lineParser` that
-   turns a line into an `event`; the tailer reads only new lines. For a SQLite database, implement `reader`
-   with `databases` from `sqlite.go`, as `goose.go` does; for any other store, implement `reader` directly. Choose
-   the event key so that a retried, resumed, forked, or copied call keeps its key. The ledger counts each key once, at
-   its largest count.
+   turns a line into an `event`; the tailer reads only new lines. For a SQLite database, write the function and a
+   `table`, whose query selects a mark and a JSON record for each row past the last mark, as `goose.go` does. For any
+   other store, implement `reader`. Choose the event key so that a retried, resumed, forked, or copied call keeps its
+   key. The ledger counts each key once, at its largest count.
 2. Add it to `usage.New`. The order there is the order `doctor` reports.
 3. Add a fixture test to `internal/usage/usage_test.go`, and a seed line to `FuzzParsers`.
 4. Add it to the table in `docs/harnesses.md`, its name to the list in `README.md`, and its environment variables to

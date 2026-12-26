@@ -13,7 +13,7 @@ func (a App) record(args []string) error {
 	id := fs.String("id", "", "the call's ID, unique within the source and reused on retry; required")
 	tokens := fs.Int64("tokens", -1, "the call's tokens; required")
 	timestamp := fs.String("timestamp", "", "the call's time, RFC 3339 with a time zone offset (default: now)")
-	if err := parseNone(fs, args); err != nil {
+	if err := a.parseNone(fs, args); err != nil {
 		return err
 	}
 	if *source == "" || *id == "" || *tokens < 0 {

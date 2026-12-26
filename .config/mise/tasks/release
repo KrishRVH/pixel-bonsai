@@ -4,8 +4,8 @@
 #USAGE arg "<notes>" help="A Markdown file of the release notes"
 set -euo pipefail
 
-version="${usage_version:-${1:-}}"
-notes="${usage_notes:-${2:-}}"
+version="${usage_version?}"
+notes="${usage_notes?}"
 if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || ! [ -s "$notes" ]; then
   echo "usage: mise run release vMAJOR.MINOR.PATCH NOTES.md" >&2
   exit 2

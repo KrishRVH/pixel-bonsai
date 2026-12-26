@@ -64,13 +64,8 @@ func newPalette(frames []*art.Frame) palette {
 	}
 	slices.SortFunc(all, func(a, b art.Color) int { return cmp.Or(cmp.Compare(uses[b], uses[a]), cmp.Compare(a, b)) })
 	pal := palette{colors: color.Palette{color.NRGBA{}}, index: map[art.Color]uint8{}}
-	for _, c := range all {
-		if len(pal.colors) < 256 {
-			pal.colors = append(pal.colors, opaque(c))
-		}
-		if len(pal.colors) == 256 {
-			break
-		}
+	for _, c := range all[:min(255, len(all))] {
+		pal.colors = append(pal.colors, opaque(c))
 	}
 	solid := pal.colors[1:]
 	for _, c := range all {

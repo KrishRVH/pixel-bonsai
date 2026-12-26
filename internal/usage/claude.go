@@ -1,9 +1,6 @@
 package usage
 
-import (
-	"encoding/json"
-	"path/filepath"
-)
+import "path/filepath"
 
 // claudeFiles finds Claude Code's transcripts: every JSONL file under projects/ in ~/.claude and its siblings named
 // .claude*, and in CLAUDE_CONFIG_DIR when it is set.
@@ -38,16 +35,12 @@ type claudeLine struct {
 // a resumed session's copy of the transcript, so its key is the message and request ids. Each line holds the usage
 // known when it was written, and the response's last line all of it, which the ledger keeps as the larger count.
 func claudeParser(string) lineParser {
-	return func(line []byte) (event, bool, error) {
-		var l claudeLine
-		if err := json.Unmarshal(line, &l); err != nil {
-			return event{}, false, err
-		}
+	return decoded(func(l *claudeLine) event {
 		m := l.Message
 		if l.Type != assistant || m == nil || m.Usage == nil || m.ID == "" {
-			return event{}, false, nil
+			return event{}
 		}
 		u := m.Usage
-		return event{key(m.ID, l.RequestID), l.Timestamp.Time, sum(u.Input, u.CacheCreation, u.CacheRead, u.Output)}, true, nil
-	}
+		return event{key(m.ID, l.RequestID), l.Timestamp.Time, sum(u.Input, u.CacheCreation, u.CacheRead, u.Output)}
+	})
 }
